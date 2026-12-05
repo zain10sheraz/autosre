@@ -1,0 +1,64 @@
+.DEFAULT_GOAL := help
+COMPOSE := docker compose
+
+.PHONY: help install up up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+install: ## Install Python deps and git hooks
+	uv sync
+	uv run pre-commit install
+
+up: ## Start core services (Postgres + Redis)
+	$(COMPOSE) --profile core up -d
+
+up-obs: ## Start observability (Prometheus, Loki, Grafana)
+	$(COMPOSE) --profile obs up -d
+
+up-all: ## Start everything (watch your RAM)
+	$(COMPOSE) --profile core --profile obs up -d
+
+down: ## Stop everything
+	$(COMPOSE) --profile core --profile obs down
+
+logs: ## Tail logs
+	$(COMPOSE) logs -f --tail=100
+
+ps: ## Show running containers and memory
+	$(COMPOSE) ps
+	@docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}" 2>/dev/null || true
+
+llm-ping: ## Check every LLM route in configs/llm.yaml
+	uv run python -m gateway.ping
+
+test: ## Run tests
+	uv run pytest
+
+lint: ## Lint and format check
+	uv run ruff check .
+	uv run ruff format --check .
+
+typecheck: ## Type check
+	uv run mypy gateway
+
+check: lint typecheck test ## Everything CI runs
+
+chaos: ## Inject a failure: make chaos TYPE=memory_leak  (Day 4)
+	@echo "Chaos engine arrives on Day 4 (TYPE=$(TYPE))"
+
+bench: ## Run AutoSRE-Bench  (Day 11)
+	@echo "Benchmark arrives on Day 11"
+
+shoplite-repo: ## Create the separate shoplite repo the Fixer opens PRs on (Day 2)
+	@test -d victim-app/orders/app || (echo "Build ShopLite first (Day 2)"; exit 1)
+	rm -rf /tmp/shoplite && cp -r victim-app /tmp/shoplite
+	cd /tmp/shoplite && git init -b main && git add . && git commit -m "feat: initial ShopLite" \
+		&& gh repo create shoplite --public --source=. --remote=origin --push
+
+demo: ## Full demo  (Day 13)
+	@echo "Demo arrives on Day 13"
+
+clean: ## Remove caches
+	rm -rf .pytest_cache .mypy_cache .ruff_cache
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

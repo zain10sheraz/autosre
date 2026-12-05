@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # ShopLite services (Day 2): uncomment when they exist
+  # - job_name: shoplite
+  #   static_configs:
+  #     - targets: ["orders:8000", "payments:8000", "inventory:8000"]

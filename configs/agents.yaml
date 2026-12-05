@@ -1,0 +1,26 @@
+# Agent settings (implemented Days 8-10).
+
+graph:
+  max_investigation_steps: 8
+  max_fix_attempts: 2
+
+guardrails:
+  # Actions the agents may take without a human
+  auto_approved:
+    - rollback_deploy
+    - restart_service
+    - open_pull_request
+  # Actions that always wait for human approval
+  require_approval:
+    - change_config
+    - run_migration
+    - merge_pull_request
+  # Never allowed
+  blocked_patterns:
+    - "DROP TABLE"
+    - "rm -rf"
+    - "kubectl delete namespace"
+
+memory:
+  top_k_past_incidents: 3
+  min_similarity: 0.75

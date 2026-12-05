@@ -1,0 +1,36 @@
+# secrets
+.env
+*.pem
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ml / data
+mlruns/
+mlartifacts/
+data/*
+!data/README.md
+!data/.gitkeep
+*.ckpt
+*.pt
+*.onnx
+
+# node
+node_modules/
+.next/
+
+# bench raw runs (summaries in bench/results are committed)
+bench/runs/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/

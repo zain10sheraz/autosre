@@ -1,0 +1,32 @@
+# Failure types injected by the chaos engine (implemented on Day 4).
+# Each run writes ground truth to bench/runs/<run_id>/truth.json.
+
+failures:
+  memory_leak:
+    target: inventory
+    description: Allocates memory on every request until the container is OOMKilled
+    fix_class: rollback
+  bad_config:
+    target: payments
+    description: Deploys a wrong env var (e.g. PAYMENTS_DB_HOST) so requests fail
+    fix_class: config_change
+  db_pool_exhaustion:
+    target: orders
+    description: Shrinks the DB pool and holds connections open
+    fix_class: config_change
+  slow_query:
+    target: orders
+    description: Drops an index so a hot query does a full table scan
+    fix_class: migration
+  buggy_commit:
+    target: inventory
+    description: Commits code that raises on one endpoint
+    fix_class: code_patch
+  dependency_latency:
+    target: payments
+    description: Adds latency to payments so orders time out upstream
+    fix_class: config_change
+
+defaults:
+  duration_seconds: 300
+  load_users: 20
