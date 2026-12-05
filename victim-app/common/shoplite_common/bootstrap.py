@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 
 from fastapi import FastAPI
 from sqlalchemy import Engine, text
@@ -23,6 +25,7 @@ class Runtime:
     metrics: Metrics
     engine: Engine
     sessions: sessionmaker[Session]
+    closers: list[Callable[[], None]] = field(default_factory=list)
 
 
 def bootstrap(settings: Settings, base: type[DeclarativeBase], version: str = "1.0.0") -> Runtime:
@@ -34,7 +37,16 @@ def bootstrap(settings: Settings, base: type[DeclarativeBase], version: str = "1
     metrics = Metrics(settings.service_name)
     metrics.watch_pool(engine)
 
-    app = FastAPI(title=f"ShopLite {settings.service_name}", version=version)
+    closers: list[Callable[[], None]] = []
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        for close in closers:
+            close()
+        engine.dispose()
+
+    app = FastAPI(title=f"ShopLite {settings.service_name}", version=version, lifespan=lifespan)
     metrics_mod.install(app, metrics)
 
     @app.get("/health")
@@ -44,6 +56,6 @@ def bootstrap(settings: Settings, base: type[DeclarativeBase], version: str = "1
         return {"status": "ok", "service": settings.service_name, "version": version}
 
     instrument_app(app, engine)
-    rt = Runtime(app, settings, metrics, engine, sessions)
+    rt = Runtime(app, settings, metrics, engine, sessions, closers)
     app.state.runtime = rt
     return rt
