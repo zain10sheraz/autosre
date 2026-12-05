@@ -114,6 +114,21 @@ For each day:
 6. Write a short **"Explain it in an interview"** note for the day in `docs/learning/day<N>.md`: what we built, why this design, one trade-off, and two questions an interviewer might ask with answers. Then tell me the 3 most important things to understand from the day.
 7. Continue to the next day if the session still has room; otherwise stop at a clean, committed point and tell me the exact first step for next time.
 
+**Self-verification rule.** You verify everything yourself; Zain will not test anything. Never say something works unless you ran it and saw it work.
+- After every step run `make check` (lint, types, tests); fix failures before committing.
+- Services: start with docker compose, confirm health with `docker compose ps`, curl `/health`, `/metrics` and the real endpoints, read `docker compose logs` for errors.
+- Features: run the actual flow end to end (place an order, inject a failure and see it in Prometheus/Grafana, run the agent and confirm the PR with `gh pr list`).
+- ML: confirm metrics are logged in MLflow and report the real numbers.
+- Memory: run `docker stats --no-stream` after starting containers; keep the total under ~4 GB; stop what isn't needed.
+- CI: after pushing, `gh pr checks --watch`; fix any red check before merging.
+- Authorship: after merging, run `git log -20 --format='%an %ae%n%B' | grep -iE 'claude|anthropic|co-authored'` and confirm it prints nothing.
+- Before calling a day done, check each "done when" item one by one and show the command and output that proves it. If anything fails, fix and re-verify. If something can't be verified locally, say so plainly.
+
+**End-of-day rule.** When a day is fully done and verified, stop and show:
+1. A short summary: what was built, the proof for each "done when" item, commit count today and total (`git rev-list --count HEAD`), and the 3 most important things to understand.
+2. Then offer these options (use the multiple-choice question tool if available, else a numbered list): Start Day <N+1>: <focus> / Explain today's work in more detail first / Show me how to run and see today's work myself / Stop here for now (give the exact message to send next time).
+Wait for the choice, then do it. If the choice is the next day, build it the same way and end with the same options. (This replaces step 7 above.)
+
 Stop and ask me only when you need:
 - a key, token, account or sign-up (Langfuse, GitHub token, Slack webhook, OpenRouter);
 - something done in a browser or on Windows;
