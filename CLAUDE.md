@@ -65,7 +65,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 - Lessons: Groq retired `llama-3.1-8b-instant`; thinking models need more tokens; watch YAML list indentation.
 - Autonomy setup: `.claude/settings.json` (attribution off, command permissions), `commit-msg` hook `scripts/strip-ai-trailers.sh`, this file.
 
-**Current day:** Day 2 — ShopLite (not started)
+**Done — Day 2 (Sat 5 Dec 2026):** ShopLite (orders/payments/inventory), Compose profiles `app` and `load`, Locust, `shoplite` repo created.
+
+**Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
+
+**Current day:** Day 3 — Observability (not started)
 
 **Blockers:** none
 
