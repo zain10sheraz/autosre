@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 import httpx
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
 from .metrics import Metrics
 
@@ -22,6 +23,8 @@ class DownstreamClient:
         self.metrics = metrics
         self.target = target
         self._client = httpx.Client(base_url=base_url, timeout=timeout_s, transport=transport)
+        if transport is None:  # real network calls only: injects the W3C traceparent header
+            HTTPXClientInstrumentor.instrument_client(self._client)
 
     def post(self, path: str, json: dict[str, Any]) -> httpx.Response:
         start = time.perf_counter()
