@@ -1,7 +1,6 @@
 # LLM routing for the AutoSRE gateway.
 # Each task lists models in fallback order. Model IDs use LiteLLM's "<provider>/<model>" form.
-# Free-tier model IDs change often: copy exact IDs from each provider's console
-# (aistudio.google.com, console.groq.com, openrouter.ai/models) and update them here.
+# Free-tier model IDs change often: copy exact IDs from each provider's console.
 
 defaults:
   temperature: 0.1
@@ -13,7 +12,7 @@ tasks:
   # Fast, short calls: severity classification, guardrail checks
   triage:
     models:
-      - groq/llama-3.1-8b-instant
+      - groq/openai/gpt-oss-20b
       - gemini/gemini-flash-lite-latest
   reviewer:
     models:
@@ -25,7 +24,6 @@ tasks:
     models:
       - gemini/gemini-flash-latest
       - groq/openai/gpt-oss-120b
-      - openrouter/meta-llama/llama-3.3-70b-instruct:free
   fixer:
     models:
       - gemini/gemini-flash-latest

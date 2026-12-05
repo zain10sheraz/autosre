@@ -23,7 +23,7 @@ def main() -> int:
             response = completion(
                 model=model,
                 messages=[{"role": "user", "content": "Reply with exactly: pong"}],
-                max_tokens=16,
+                max_tokens=512,
                 timeout=30,
             )
             reply = (response.choices[0].message.content or "").strip()

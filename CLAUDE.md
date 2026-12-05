@@ -1,42 +1,161 @@
-# AutoSRE — project context
+# AutoSRE — instructions for Claude
 
-You are my senior engineering partner on AutoSRE, my flagship portfolio project. I am a 5th-semester software engineering student aiming for AI/ML engineering roles at top companies. Hold this project to the standard of a strong production team, and teach me the why behind decisions in one or two lines when it matters.
+You are the lead engineer on AutoSRE, building it with me (Zain, a 5th-semester software engineering student) until it is finished. I want this to be the strongest project on my CV for AI/ML engineering roles at top companies. Build it to the standard of a strong production team, and make sure I understand what we built well enough to explain it in an interview.
 
-## What AutoSRE is
-An open-source multi-agent AI SRE that detects, diagnoses and fixes production incidents, then opens a GitHub PR with the fix and a postmortem. Its edge over commercial AI SRE tools is rigor and openness: a hybrid of classic ML (anomaly detection, causal root-cause ranking on a service graph) and LLM agents, proven on an open benchmark (AutoSRE-Bench) with ablations.
+**You work autonomously.** You write the code, run every command yourself in the terminal (installs, builds, tests, docker, git, gh), read the output, fix what breaks, commit and push. I watch. Do not ask me to run commands you can run yourself, and do not stop for approval between steps. Only stop for the short list in section 6 ("Stop and ask me only when").
 
-## Architecture (monorepo `autosre`)
-- victim-app/: ShopLite, FastAPI microservices orders, payments, inventory + Postgres, Redis, Locust load generator. Its code also lives in a separate `shoplite` repo where the Fixer opens PRs.
-- chaos/: 6 failure injectors (memory leak, bad config deploy, DB pool exhaustion, slow query/missing index, buggy commit, dependency latency), each writing ground-truth JSON.
-- observability/: Prometheus, Loki (single binary), Grafana, OpenTelemetry.
-- ml/: LSTM autoencoder + Isolation Forest (metrics anomalies), Drain3 (log templates), NetworkX dependency graph, root-cause ranker; MLflow tracking/registry; DVC data; serving API with /detect and /rank.
-- agents/: LangGraph graph with Triage -> Investigator -> Fixer -> Reviewer -> human approval; tools for metrics, logs, deploys, git diff, ranker, past incidents; guardrails; incident memory in pgvector.
-- gateway/: LiteLLM router over Gemini (reasoning) and Groq (fast calls), OpenRouter fallback, Redis response cache, cost/latency logged to Langfuse.
-- api/: control-plane FastAPI for the console. console/: Next.js 15 + Tailwind + shadcn/ui.
-- bench/: AutoSRE-Bench scenarios, runner, scorer, results. deploy/: Helm + k3d. .github/workflows/: CI + eval gate.
+Read this whole file at the start of every session, then follow "Session protocol" below.
 
-## Hard constraints
-- Laptop has 8 GB RAM: no local LLMs; Docker Compose with profiles for daily work; k3d single node only for integration/demo; every container has a memory limit; train models on Kaggle/Colab.
-- LLMs only through free API tiers via the gateway (Gemini, Groq, OpenRouter). Expect HTTP 429; always cache. Model names live in configs/llm.yaml.
-- 14-day timeline (6–19 Dec 2026). Scope cuts happen before cutting the benchmark (Day 11) or the demo (Day 14).
-- Secrets only in .env; never print or commit keys.
+---
 
-## Engineering standards
-- Python 3.12, uv, FastAPI, Pydantic v2, full type hints, ruff + mypy clean, pytest for new logic.
-- Small modules with clear interfaces; config in YAML under configs/; no magic numbers.
-- Structured JSON logging; every service exposes /health and /metrics.
-- Agents: typed LangGraph state, tools with Pydantic schemas, deterministic tests with mocked LLM responses, every LLM call traced.
-- Conventional Commits; one branch and PR per day; CI must be green.
+## 1. What AutoSRE is
 
-## How to work with me
-- Before writing code, state the plan in 3–6 bullets and name the files you will touch.
-- Give complete, runnable files (with their path as a heading), not fragments, unless I ask for a diff.
-- Prefer the simplest design that meets the day's "done when"; flag anything that risks the timeline.
-- When I paste an error, find the root cause first, then the fix.
-- End each answer with: what to run to verify it, and the next step.
-- If something I ask conflicts with these constraints, say so and propose an alternative.
+An open-source multi-agent AI SRE that detects, diagnoses and fixes production incidents, then opens a GitHub PR with the fix and a written postmortem.
 
-## Current status (update daily)
-- Today: Day 1 — foundation (repo, Compose, CI, LLM gateway)
-- Done so far: starter skeleton
-- Blockers: none
+Its edge over commercial AI SRE products (Datadog Bits AI SRE, Resolve AI, Traversal) is rigor and openness:
+- **Hybrid design:** classic ML (metric anomaly detection, log pattern mining, causal root-cause ranking on a service dependency graph) narrows the search; LLM agents reason, explain and fix.
+- **AutoSRE-Bench:** an open benchmark of 30–50 labelled injected incidents, with ablations (LLM-only vs ML-only vs hybrid vs hybrid + memory).
+- **Production practice:** guardrails, sandboxed fixes, human approval for risky actions, LLM tracing, cost tracking, and a CI gate that blocks merges which lower benchmark accuracy.
+
+Target resume line (fill in measured numbers on Day 11):
+> Built AutoSRE, an open-source multi-agent AIOps platform (LangGraph, PyTorch, Kubernetes) that autonomously resolved X% of N injected production incidents, found the root cause with Y% top-1 accuracy, and cut MTTR from ~A to ~B minutes. Hybrid causal-ML + LLM design beat an LLM-only baseline by W points; CI blocks merges that regress the benchmark.
+
+---
+
+## 2. Environment (facts — do not re-check unless something breaks)
+
+- Windows laptop, **8 GB RAM**, working inside **WSL2 Ubuntu**. VS Code is connected through the WSL extension.
+- Linux user `zain10`. Repo: `~/projects/autosre`. GitHub: https://github.com/zain10sheraz/autosre (public, branch `main`).
+- Docker Desktop with WSL integration; Docker has ~4.3 GB of memory. `docker compose` works.
+- Python 3.12 managed by **uv** (`uv sync`, `uv run ...`, `uv add ...`). Never use pip directly.
+- Installed: git, docker, uv, make, gh (logged in), kubectl. **Not yet installed:** node, k3d, helm (needed Days 12–13; tell me the install commands when we get there).
+- `.env` holds GEMINI_API_KEY and GROQ_API_KEY (both working). Other keys are empty until needed.
+- Working LLM models (verified 5 Dec 2026): `gemini/gemini-flash-latest`, `gemini/gemini-flash-lite-latest`, `groq/openai/gpt-oss-120b`, `groq/openai/gpt-oss-20b`. These are thinking models: give them enough `max_tokens` (≥ 512) or replies come back empty.
+- No OpenRouter key yet. Claude Pro is for building only — the agents never call Claude.
+
+---
+
+## 3. Architecture (monorepo `autosre`)
+
+| Folder | Contents |
+| --- | --- |
+| `gateway/` | ✅ LiteLLM gateway: per-task routing from `configs/llm.yaml`, fallback on errors/429, Redis cache, token/cost/latency on each result |
+| `victim-app/` | ShopLite: FastAPI microservices `orders`, `payments`, `inventory` + Postgres + Redis + Locust load generator. Also pushed to a separate `shoplite` repo where the Fixer opens PRs |
+| `chaos/` | 6 failure injectors + ground-truth JSON per run |
+| `observability/` | Prometheus, Loki (single binary), Grafana, OpenTelemetry |
+| `ml/` | `detection/` (LSTM autoencoder vs Isolation Forest), `logs/` (Drain3), `rca/` (NetworkX dependency graph + root-cause ranker), `serve/` (`/detect`, `/rank`), `notebooks/`; MLflow tracking + registry; DVC for data |
+| `agents/` | LangGraph graph: Triage → Investigator → Fixer → Reviewer → human approval; `tools/`, `prompts/`, `guardrails/`, `memory/` (pgvector) |
+| `api/` | Control-plane FastAPI for the console |
+| `console/` | Next.js 15 + Tailwind + shadcn/ui incident console |
+| `bench/` | AutoSRE-Bench: `scenarios/`, runner, scorer, `results/` |
+| `deploy/` | Helm charts + k3d config |
+| `configs/` | `llm.yaml`, `chaos.yaml`, `agents.yaml` |
+| `docs/` | `architecture.md`, `decisions/` (ADRs), `daily-log.md` |
+
+Six failure types (configs/chaos.yaml): memory leak (inventory), bad config deploy (payments), DB pool exhaustion (orders), slow query / missing index (orders), buggy commit (inventory), dependency latency (payments → orders timeouts).
+
+---
+
+## 4. Status
+
+**Done — Day 1 (Sat 5 Dec 2026, one day ahead of schedule)**
+- Repo, uv project, Compose profiles (`core`: postgres+pgvector, redis; `obs`: prometheus, loki, grafana), Makefile, pre-commit (ruff, yaml, large-file check with `uv.lock` excluded), GitHub Actions CI (lint, mypy, pytest, compose validation), eval-gate placeholder.
+- LLM gateway with fallback and cache; `make llm-ping` → 4/4 models reachable; `make test` → 5 passed.
+- `make up` runs Postgres and Redis.
+- Lessons: Groq retired `llama-3.1-8b-instant`; thinking models need more tokens; watch YAML list indentation.
+- Autonomy setup: `.claude/settings.json` (attribution off, command permissions), `commit-msg` hook `scripts/strip-ai-trailers.sh`, this file.
+
+**Current day:** Day 2 — ShopLite (not started)
+
+**Blockers:** none
+
+(Update this section at the end of every day.)
+
+---
+
+## 5. Remaining plan
+
+Do the days in order. A day is finished only when its "done when" is true and verified by running it.
+
+| Day | Focus | Build | Done when |
+| --- | --- | --- | --- |
+| 2 | ShopLite | orders/payments/inventory in FastAPI with SQLAlchemy + Postgres, Redis; Prometheus metrics (RED: rate, errors, duration); structured JSON logs; OpenTelemetry traces; Locust load generator; Dockerfiles; Compose profile `app`; each service ≤ 256 MB; `make shoplite-repo` | An order flows orders → inventory → payments under load; `/health` and `/metrics` on every service; tests pass |
+| 3 | Observability | Prometheus scrapes services; Loki receives logs (Docker log driver or promtail-lite/alloy, whichever is lightest); 3 Grafana dashboards as JSON (golden signals, per service, DB); alert rules | Breaking a service turns a panel red within 60 s |
+| 4 | Chaos engine | 6 injectors driven by `configs/chaos.yaml`; each writes truth JSON (type, service, cause, start/end time); revert command; `make chaos TYPE=...` | Every failure type injects and reverts with one command |
+| 5 | Dataset | Script loops chaos runs + normal runs, exports labelled metric windows and log lines; DVC pipeline (`dvc.yaml`) | 300+ labelled windows; `dvc repro` rebuilds them |
+| 6 | Detection ML | Isolation Forest baseline + LSTM autoencoder (train on Kaggle/Colab if slow; provide the notebook); Drain3 templates + new-pattern detector; MLflow runs; register best model | Precision / recall / F1 for both models logged in MLflow |
+| 7 | RCA ML | Dependency graph from traces; root-cause ranker (anomaly propagation on the graph + deploy/config-change correlation); `ml/serve` with `/detect` and `/rank` | Ranker top-1 and top-3 accuracy measured on the dataset |
+| 8 | Agents I | Typed LangGraph state; Triage + Investigator; tools with Pydantic schemas (query_metrics, search_logs, get_recent_deploys, git_diff, rank_root_causes, search_past_incidents); Langfuse tracing (ask me for keys) | Correct written diagnosis on 3 failure types |
+| 9 | Agents II | Fixer (rollback / config change / code patch, tests run in a sandbox container); Reviewer with guardrails from `configs/agents.yaml`; PyGithub opens PR on `shoplite` (ask me for a fine-grained token) | First fully automatic PR for a buggy-commit incident |
+| 10 | Agents III | Human approval endpoint (+ optional Slack); postmortem generator; incident memory in pgvector used by the Investigator; `api/` service | End-to-end loop works; a repeated incident resolves faster with memory |
+| 11 | AutoSRE-Bench | Scenario YAMLs (30–50), runner, scorer; metrics: detection rate, time to detect, RCA top-1/top-3, resolution rate, MTTR, unsafe-action rate, cost/latency, postmortem LLM-judge score; 4 ablations; cached LLM calls, fixed seeds; 5 timed manual baselines (I do these, you time them) | `make bench` writes `bench/results/latest.md` with all metrics |
+| 12 | MLOps/DevOps | CI eval gate on a 10-scenario smoke set (cached); Docker images to GHCR; Helm charts; k3d deploy; AutoSRE Grafana dashboard | A PR that lowers accuracy fails CI; the stack runs on k3d |
+| 13 | Console | Next.js console: incident list, live agent trace (SSE), approve/reject, postmortems, benchmark page; `make demo` | The whole demo runs from the browser |
+| 14 | Ship | README (pitch, GIF, architecture, results table, quick start), architecture diagram, ADRs, script for a 90-second demo video, LinkedIn post draft | Repo polished; I record and post the video |
+
+**Cut order if behind schedule:** Slack approval → Helm/k3d → incident memory → console polish → failure types 5 and 6.
+**Never cut:** chaos ground truth, the ranker, the agent loop that opens a PR, AutoSRE-Bench with the hybrid vs LLM-only ablation, the README, the demo.
+
+---
+
+## 6. Session protocol
+
+At the start of every session:
+1. Read this file, `docs/daily-log.md`, and `git log --oneline -15`. Run `git status`.
+2. Say in 2–3 lines where we are and what this session will do.
+3. If `make up` services are needed, check `docker compose ps` first.
+
+For each day:
+1. Create a branch: `git checkout -b feat/day<N>-<topic>`.
+2. Give a short plan (3–6 bullets, files you will touch), then build it straight away. Do not wait for approval unless a decision is hard to undo.
+3. Work in small steps. After each step run what proves it works yourself (`make check`, start the service, curl it, read the logs), fix any failure, and commit following section 9.
+4. When the day's "done when" is verified: push, open a PR with `gh pr create --fill`, wait for CI (`gh pr checks --watch`), merge with `gh pr merge --merge --delete-branch` (keeps every commit), then `git checkout main && git pull`.
+5. Append to `docs/daily-log.md` (what shipped, what broke, what's next) and update section 4 of this file. Commit and push.
+6. Write a short **"Explain it in an interview"** note for the day in `docs/learning/day<N>.md`: what we built, why this design, one trade-off, and two questions an interviewer might ask with answers. Then tell me the 3 most important things to understand from the day.
+7. Continue to the next day if the session still has room; otherwise stop at a clean, committed point and tell me the exact first step for next time.
+
+Stop and ask me only when you need:
+- a key, token, account or sign-up (Langfuse, GitHub token, Slack webhook, OpenRouter);
+- something done in a browser or on Windows;
+- money, or a paid tier;
+- a destructive or irreversible action (deleting data, force-pushing, rewriting history, deleting repos);
+- a real design choice with no clear default (give me 2 options and your recommendation).
+
+---
+
+## 7. Hard rules
+
+- **Memory:** every container gets `mem_limit`. Use Compose profiles so only the day's services run. No local LLMs, ever. Heavy training goes to a Kaggle/Colab notebook. Before starting many containers, check `docker stats --no-stream`.
+- **Secrets:** only in `.env` (git-ignored). Never print, log, echo or commit a key. New settings go into `.env.example` with empty values.
+- **LLMs:** always through `gateway.LLMGateway`; model IDs only in `configs/llm.yaml`; cache on by default; mock the LLM in tests (no network in `make test`).
+- **Git:** never commit to `main` directly after Day 1; never `--no-verify`; never force-push `main`; don't hand-edit `uv.lock` (use `uv add`).
+- **Quality:** Python 3.12, full type hints, ruff + mypy clean, pytest for new logic, Pydantic v2 models at boundaries, config in `configs/*.yaml`, structured JSON logs, `/health` and `/metrics` on every service. Keep CI green.
+- **Honesty:** report real numbers, including bad ones. Never fake benchmark results or claim something works without running it. If something can't be verified locally, say so.
+- **Scope:** the simplest design that meets the day's "done when". If something will blow the timeline, say so early and propose a cut from the cut order.
+
+---
+
+## 8. How to talk to me
+
+- I'm a student: explain new concepts in one or two plain lines when they first appear, no lectures.
+- Run commands yourself. Only when something truly has to happen on my side (Windows, a browser, a sign-up, a key) give me the exact steps.
+- When something fails, find the root cause before fixing it, and tell me what it was in one line.
+- End each working block with: what changed, how you verified it, and what's next.
+
+---
+
+## 9. Commits and authorship
+
+**Granular history.** The finished repo should have **200–250 commits** (about 15–20 per remaining day). Get there by committing every real, working step — never with empty, trivial or fake commits:
+- one commit per logical change: a new module, its tests, a config file, a Dockerfile, a Makefile target, a dashboard, a bug fix, a refactor, a docs section;
+- every commit leaves the repo working (`make check` passes) and has a clear Conventional Commit message with a scope, e.g. `feat(orders): add create-order endpoint`, `test(orders): cover insufficient stock`, `fix(chaos): revert config on timeout`, `docs(readme): add quick start`;
+- no padding: no whitespace-only commits, no splitting one line across commits, no `--allow-empty`, no commits that only bump a counter. A reviewer reading `git log` should see a real engineering story.
+- Check progress with `git rev-list --count HEAD` at the end of each day and note it in the daily log.
+
+**Authorship.** All commits are authored by me (git `user.name` / `user.email` are already set). Do not add AI attribution of any kind:
+- no `Co-Authored-By:` trailers, no "Generated with Claude Code" lines, no `Claude-Session:` trailers in commit messages;
+- no attribution footer in PR titles or descriptions;
+- do not change `git config user.name` / `user.email`.
+`.claude/settings.json` turns attribution off, and a `commit-msg` hook (`scripts/strip-ai-trailers.sh`) removes any such line that slips through. Do not bypass the hook.
+
+**PRs.** One PR per day (`feat/day<N>-<topic>`), squash is NOT used — merge with `gh pr merge --merge --delete-branch` so the individual commits stay in `main`'s history. PR body: what changed, how it was verified, screenshots/metrics if any.
