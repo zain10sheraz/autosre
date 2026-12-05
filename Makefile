@@ -62,7 +62,7 @@ bench: ## Run AutoSRE-Bench  (Day 11)
 
 shoplite-repo: ## Create the separate shoplite repo the Fixer opens PRs on (Day 2)
 	@test -d victim-app/orders/app || (echo "Build ShopLite first (Day 2)"; exit 1)
-	rm -rf /tmp/shoplite && cp -r victim-app /tmp/shoplite
+	rm -rf /tmp/shoplite && mkdir /tmp/shoplite && tar -C victim-app --exclude=__pycache__ --exclude=.gitkeep -cf - . | tar -C /tmp/shoplite -xf -
 	cd /tmp/shoplite && git init -b main && git add . && git commit -m "feat: initial ShopLite" \
 		&& gh repo create shoplite --public --source=. --remote=origin --push
 
