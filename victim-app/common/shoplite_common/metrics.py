@@ -75,10 +75,10 @@ class Metrics:
         """Expose connection-pool usage (the signal for the pool-exhaustion incident)."""
         pool = engine.pool
         self.db_pool_checked_out.labels(self.service).set_function(
-            lambda: pool.checkedout()  # type: ignore[attr-defined]
+            lambda: getattr(pool, "checkedout", lambda: 0)()
         )
         self.db_pool_size.labels(self.service).set_function(
-            lambda: pool.size()  # type: ignore[attr-defined]
+            lambda: getattr(pool, "size", lambda: 0)()
         )
 
 
