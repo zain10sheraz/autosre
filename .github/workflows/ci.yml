@@ -24,7 +24,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
       - name: Type check
-        run: uv run mypy gateway
+        run: make typecheck
       - name: Test
         run: uv run pytest
 
@@ -33,4 +33,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate docker-compose.yml
-        run: docker compose --profile core --profile obs config --quiet
+        run: docker compose --profile core --profile obs --profile app --profile load config --quiet
