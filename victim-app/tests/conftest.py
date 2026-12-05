@@ -8,7 +8,9 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 from shoplite_common.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,3 +45,19 @@ def make_settings(tmp_path: Path) -> Callable[[str], Settings]:
         )
 
     return _make
+
+
+class ClientTransport(httpx.BaseTransport):
+    """Route an httpx client's requests into another in-process app (via its TestClient)."""
+
+    def __init__(self, target: TestClient) -> None:
+        self.target = target
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        response = self.target.request(
+            request.method,
+            request.url.raw_path.decode(),
+            content=request.read(),
+            headers={k: v for k, v in request.headers.items() if k.lower() != "host"},
+        )
+        return httpx.Response(response.status_code, content=response.content)
