@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help install up up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -13,6 +13,12 @@ install: ## Install Python deps and git hooks
 up: ## Start core services (Postgres + Redis)
 	$(COMPOSE) --profile core up -d
 
+up-app: ## Start core + ShopLite (orders, payments, inventory)
+	$(COMPOSE) --profile core --profile app up -d --build
+
+load: ## Run the Locust load generator (LOAD_USERS=10 by default)
+	$(COMPOSE) --profile load up -d loadgen
+
 up-obs: ## Start observability (Prometheus, Loki, Grafana)
 	$(COMPOSE) --profile obs up -d
 
@@ -20,7 +26,7 @@ up-all: ## Start everything (watch your RAM)
 	$(COMPOSE) --profile core --profile obs up -d
 
 down: ## Stop everything
-	$(COMPOSE) --profile core --profile obs down
+	$(COMPOSE) --profile core --profile obs --profile app --profile load down
 
 logs: ## Tail logs
 	$(COMPOSE) logs -f --tail=100
@@ -41,6 +47,10 @@ lint: ## Lint and format check
 
 typecheck: ## Type check
 	uv run mypy gateway
+	@for s in inventory payments orders; do \
+		MYPYPATH=victim-app/common:victim-app/$$s uv run mypy --explicit-package-bases \
+			victim-app/$$s/app victim-app/common/shoplite_common || exit 1; \
+	done
 
 check: lint typecheck test ## Everything CI runs
 

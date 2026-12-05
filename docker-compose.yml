@@ -1,9 +1,22 @@
 # Profiles keep an 8 GB laptop alive:
 #   make up      -> core (postgres, redis)
 #   make up-obs  -> obs  (prometheus, loki, grafana)
+#   make up-app  -> core + app (orders, payments, inventory)
+#   make load    -> load (Locust against orders)
 # Victim app, ML and console services join on later days.
 
 name: autosre
+
+x-shoplite-env: &shoplite-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-autosre}:${POSTGRES_PASSWORD:-autosre}@postgres:5432/${POSTGRES_DB:-autosre}
+  REDIS_URL: redis://redis:6379/0
+
+x-shoplite-health: &shoplite-health
+  test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=2)"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 10s
 
 services:
   postgres:
@@ -67,6 +80,65 @@ services:
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     mem_limit: 192m
     depends_on: [prometheus, loki]
+
+  inventory:
+    build:
+      context: ./victim-app
+      args: {SERVICE: inventory}
+    image: shoplite-inventory:dev
+    profiles: ["app"]
+    environment:
+      <<: *shoplite-env
+    ports: ["8002:8000"]
+    mem_limit: 256m
+    healthcheck: *shoplite-health
+    restart: on-failure
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  payments:
+    build:
+      context: ./victim-app
+      args: {SERVICE: payments}
+    image: shoplite-payments:dev
+    profiles: ["app"]
+    environment:
+      <<: *shoplite-env
+    ports: ["8003:8000"]
+    mem_limit: 256m
+    healthcheck: *shoplite-health
+    restart: on-failure
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  orders:
+    build:
+      context: ./victim-app
+      args: {SERVICE: orders}
+    image: shoplite-orders:dev
+    profiles: ["app"]
+    environment:
+      <<: *shoplite-env
+      INVENTORY_URL: http://inventory:8000
+      PAYMENTS_URL: http://payments:8000
+    ports: ["8001:8000"]
+    mem_limit: 256m
+    healthcheck: *shoplite-health
+    restart: on-failure
+    depends_on:
+      postgres: {condition: service_healthy}
+      inventory: {condition: service_healthy}
+      payments: {condition: service_healthy}
+
+  loadgen:
+    image: locustio/locust:2.32.0
+    profiles: ["load"]
+    command: >
+      -f /mnt/locust/locustfile.py --headless --host http://orders:8000
+      --users ${LOAD_USERS:-10} --spawn-rate 2 --run-time ${LOAD_DURATION:-0}
+    volumes: ["./victim-app/loadgen:/mnt/locust:ro"]
+    mem_limit: 256m
 
 volumes:
   pgdata:
