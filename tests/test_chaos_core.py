@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
+from chaos_fakes import FakeShell, make_source
 
 from chaos.config import ChaosConfig, FailureSpec, load_config
 from chaos.engine import ChaosEngine, ChaosError
@@ -12,22 +13,6 @@ from chaos.injectors import REGISTRY, Injector, InjectResult
 from chaos.runtime import Runtime
 from chaos.truth import GroundTruth, active_run, all_runs, load_truth
 from chaos.workdir import Workdir, WorkdirError
-
-
-class FakeShell:
-    def __init__(self) -> None:
-        self.calls: list[list[str]] = []
-        self.mounted = True
-
-    def run(self, cmd: list[str], *, input_text: str | None = None) -> str:
-        self.calls.append(cmd)
-        if cmd[:2] == ["docker", "inspect"]:
-            return (
-                "chaos/workdir"
-                if "Mounts" in cmd[3] and self.mounted
-                else ("healthy" if "Health" in cmd[3] else "")
-            )
-        return ""
 
 
 class FakeInjector(Injector):
@@ -42,10 +27,7 @@ class FakeInjector(Injector):
 
 @pytest.fixture
 def source(tmp_path: Path) -> Path:
-    src = tmp_path / "victim-app"
-    (src / "inventory" / "app").mkdir(parents=True)
-    (src / "inventory" / "app" / "main.py").write_text("print('v1')\n")
-    return src
+    return make_source(tmp_path)
 
 
 @pytest.fixture
