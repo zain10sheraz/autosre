@@ -38,21 +38,21 @@ splits:
 
 # Every series is one PromQL expression; `by` names the labels that identify one series.
 metrics:
-  - {name: req_rate, expr: "service:http_requests:rate30s", by: [service]}
-  - {name: err_ratio, expr: "service:http_errors:ratio30s", by: [service]}
+  - {name: req_rate, absent: zero, expr: "service:http_requests:rate30s", by: [service]}
+  - {name: err_ratio, absent: zero, expr: "service:http_errors:ratio30s", by: [service]}
   - {name: p95, expr: "service:http_latency_seconds:p95_30s", by: [service]}
   - {name: p50, expr: "histogram_quantile(0.5, sum by (service, le) (rate(http_request_duration_seconds_bucket[30s])))", by: [service]}
   - {name: route_p95, expr: "histogram_quantile(0.95, sum by (service, method, route, le) (rate(http_request_duration_seconds_bucket[30s])))", by: [service, method, route]}
-  - {name: route_rate, expr: "sum by (service, method, route) (rate(http_requests_total[30s]))", by: [service, method, route]}
+  - {name: route_rate, absent: zero, expr: "sum by (service, method, route) (rate(http_requests_total[30s]))", by: [service, method, route]}
   - {name: in_flight, expr: "http_requests_in_flight", by: [service]}
   - {name: rss_mb, expr: "process_resident_memory_bytes / 1e6", by: [job]}
   - {name: cpu, expr: "rate(process_cpu_seconds_total[30s])", by: [job]}
   - {name: uptime_s, expr: "time() - process_start_time_seconds", by: [job]}
   - {name: up, expr: 'up{job=~"orders|payments|inventory"}', by: [job]}
   - {name: pool_util, expr: "db_pool_connections_checked_out / db_pool_size", by: [service]}
-  - {name: edge_err, expr: "edge:downstream_errors:ratio30s", by: [service, target]}
+  - {name: edge_err, absent: zero, expr: "edge:downstream_errors:ratio30s", by: [service, target]}
   - {name: edge_p95, expr: "histogram_quantile(0.95, sum by (service, target, le) (rate(downstream_request_duration_seconds_bucket[30s])))", by: [service, target]}
-  - {name: orders_by_status, expr: "sum by (status) (rate(business_orders_total[30s]))", by: [status]}
+  - {name: orders_by_status, absent: zero, expr: "sum by (status) (rate(business_orders_total[30s]))", by: [status]}
 
 logs:
   services: [orders, payments, inventory]

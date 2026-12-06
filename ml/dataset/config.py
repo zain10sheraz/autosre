@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -54,6 +55,9 @@ class MetricSpec(BaseModel):
     name: str
     expr: str
     by: list[str]
+    # What a missing sample means: Prometheus returns nothing for a rate/ratio with no events
+    # (e.g. no 5xx at all), which is "zero", but for a latency with no requests it is unknown.
+    absent: Literal["zero", "nan"] = "nan"
 
 
 class LogConfig(BaseModel):
