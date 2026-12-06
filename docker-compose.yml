@@ -68,6 +68,17 @@ services:
       - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
     mem_limit: 256m
 
+  alloy:
+    image: grafana/alloy:v1.5.1
+    profiles: ["obs"]
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/tmp/alloy", "/etc/alloy/config.alloy"]
+    user: root  # needs the Docker socket to read container logs
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 256m
+    depends_on: [loki]
+
   grafana:
     image: grafana/grafana:11.3.0
     profiles: ["obs"]
