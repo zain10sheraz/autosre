@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -66,6 +66,12 @@ chaos-run: ## Inject, hold under load, revert: make chaos-run TYPE=slow_query DU
 
 chaos-status: ## Show the active failure and recent runs
 	uv run python -m chaos status
+
+dataset-plan: ## List the episodes the dataset collector will record
+	uv run python -m ml.dataset plan
+
+dataset-collect: ## Record labelled episodes into data/raw (~2 h, resumable): make dataset-collect
+	uv run python -m ml.dataset collect $(if $(ONLY),--only $(ONLY))
 
 bench: ## Run AutoSRE-Bench  (Day 11)
 	@echo "Benchmark arrives on Day 11"
