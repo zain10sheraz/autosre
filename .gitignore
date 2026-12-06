@@ -34,3 +34,6 @@ bench/runs/
 .DS_Store
 .idea/
 .vscode/
+
+# chaos engine's production checkout (its own git repo) and deploy log
+chaos/workdir/
