@@ -1,0 +1,38 @@
+# Short `for` windows on purpose: AutoSRE must notice an incident within a minute.
+groups:
+  - name: shoplite-alerts
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"orders|payments|inventory"} == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} is not answering scrapes"
+
+      - alert: HighErrorRate
+        expr: service:http_errors:ratio30s > 0.05
+        for: 15s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} 5xx ratio is {{ $value | humanizePercentage }}"
+
+      - alert: HighLatencyP95
+        expr: service:http_latency_seconds:p95_30s > 1
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} p95 latency is {{ $value | humanizeDuration }}"
+
+      - alert: DownstreamFailing
+        expr: edge:downstream_errors:ratio30s > 0.1
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} -> {{ $labels.target }} fails {{ $value | humanizePercentage }} of calls"
+
+      - alert: DBPoolSaturated
+        expr: db_pool_connections_checked_out / db_pool_size > 0.8
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} DB pool is {{ $value | humanizePercentage }} used"
