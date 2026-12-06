@@ -32,6 +32,7 @@ failures:
     params:
       env: {PAYMENTS_DB_PASSWORD: autosre_old}
       recreate: [payments]
+      wait: none  # the service crash-loops, so it never turns healthy
       release_note: "payments config: rotate database credential"
   db_pool_exhaustion:
     target: orders
@@ -39,11 +40,11 @@ failures:
     fix_class: config_change
     injector: env
     cause: >-
-      A config deploy cut the orders DB pool to 2 connections with no overflow and a 1 s
+      A config deploy cut the orders DB pool to 1 connection with no overflow and a 1 s
       timeout; under load requests wait for a connection and fail with pool timeouts.
     params:
       env:
-        ORDERS_DB_POOL_SIZE: "2"
+        ORDERS_DB_POOL_SIZE: "1"
         ORDERS_DB_MAX_OVERFLOW: "0"
         ORDERS_DB_POOL_TIMEOUT_S: "1"
       recreate: [orders]
