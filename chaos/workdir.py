@@ -67,15 +67,18 @@ class Workdir:
                 digest.update(path.read_bytes())
         return digest.hexdigest()
 
-    def ensure(self, allow_reset: bool = True) -> None:
+    def ensure(self, allow_reset: bool = True) -> bool:
         """Create the checkout from victim-app, or rebuild it if victim-app changed.
 
         A rebuild is refused while a chaos run is active (allow_reset=False) because it
         would erase the evidence of the live incident.
+
+        Returns True if the checkout was (re)built. Running containers then hold a bind
+        mount on the deleted directory and must be recreated.
         """
         current = self.source_hash()
         if self.repo.exists() and self._baseline_marker.read_text().strip() == current:
-            return
+            return False
         if self.repo.exists():
             if not allow_reset:
                 raise WorkdirError("victim-app changed while a chaos run is active")
@@ -89,6 +92,7 @@ class Workdir:
         self.env_file.write_text("")
         self.deploy_log.write_text("")
         self.record_deploy("all", "code", self.head(), "baseline release v1.0.0")
+        return True
 
     # --- code deploys --------------------------------------------------------------------
     def apply_patch(self, patch: Path, message: str) -> str:
