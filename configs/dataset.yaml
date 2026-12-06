@@ -1,0 +1,60 @@
+# Dataset builder (python -m ml.dataset ...). See docs/learning/day5.md.
+#
+# collect: run labelled episodes against the live stack and dump raw metrics + logs
+# windows: slice raw episodes into labelled fixed-length windows (this is what DVC rebuilds)
+
+endpoints:
+  prometheus: http://localhost:9090
+  loki: http://localhost:3100
+
+step_seconds: 5            # Prometheus query step, so a 60 s window has 12 samples
+
+collect:
+  chaos_episodes_per_type: 3
+  normal_episodes: 3
+  normal_users: [10, 6, 12]     # benign load changes the detector must NOT flag
+  load_users: 10                # 20 saturates the 3-core dev VM
+  pre_seconds: 60               # healthy traffic before the fault
+  hold_seconds: 120             # how long the fault stays live
+  hold_overrides: {memory_leak: 170}   # needs ~140 s to reach the OOMKill
+  post_seconds: 60              # observation after revert
+  normal_seconds: 360
+  cooldown_seconds: 30
+  baseline_wait_seconds: 150    # max wait for a calm baseline before an episode
+  baseline_max_error_ratio: 0.02
+  max_clock_skew_seconds: 15    # wall vs monotonic clock drift => laptop suspended => discard
+
+windows:
+  length_seconds: 60
+  stride_seconds: 10
+  min_fault_fraction: 0.5       # >= this share inside the fault interval => anomalous
+  recovery_seconds: 45          # windows ending shortly after revert are 'transition'
+  transition_label: transition
+
+splits:
+  # chaos episode index (1-based, per failure type) -> split; normal episodes by index too
+  chaos: {1: train, 2: train, 3: test}
+  normal: {1: train, 2: train, 3: test}
+
+# Every series is one PromQL expression; `by` names the labels that identify one series.
+metrics:
+  - {name: req_rate, expr: "service:http_requests:rate30s", by: [service]}
+  - {name: err_ratio, expr: "service:http_errors:ratio30s", by: [service]}
+  - {name: p95, expr: "service:http_latency_seconds:p95_30s", by: [service]}
+  - {name: p50, expr: "histogram_quantile(0.5, sum by (service, le) (rate(http_request_duration_seconds_bucket[30s])))", by: [service]}
+  - {name: route_p95, expr: "histogram_quantile(0.95, sum by (service, method, route, le) (rate(http_request_duration_seconds_bucket[30s])))", by: [service, method, route]}
+  - {name: route_rate, expr: "sum by (service, method, route) (rate(http_requests_total[30s]))", by: [service, method, route]}
+  - {name: in_flight, expr: "http_requests_in_flight", by: [service]}
+  - {name: rss_mb, expr: "process_resident_memory_bytes / 1e6", by: [job]}
+  - {name: cpu, expr: "rate(process_cpu_seconds_total[30s])", by: [job]}
+  - {name: uptime_s, expr: "time() - process_start_time_seconds", by: [job]}
+  - {name: up, expr: 'up{job=~"orders|payments|inventory"}', by: [job]}
+  - {name: pool_util, expr: "db_pool_connections_checked_out / db_pool_size", by: [service]}
+  - {name: edge_err, expr: "edge:downstream_errors:ratio30s", by: [service, target]}
+  - {name: edge_p95, expr: "histogram_quantile(0.95, sum by (service, target, le) (rate(downstream_request_duration_seconds_bucket[30s])))", by: [service, target]}
+  - {name: orders_by_status, expr: "sum by (status) (rate(business_orders_total[30s]))", by: [status]}
+
+logs:
+  services: [orders, payments, inventory]
+  page_seconds: 30
+  limit: 5000
