@@ -6,12 +6,17 @@ import os
 from dataclasses import dataclass
 
 
+def _env(name: str, default: str) -> str:
+    """An empty value counts as unset, so Compose can pass `VAR: ${VAR:-}` through."""
+    return os.environ.get(name) or default
+
+
 def _int(name: str, default: int) -> int:
-    return int(os.environ.get(name, default))
+    return int(_env(name, str(default)))
 
 
 def _float(name: str, default: float) -> float:
-    return float(os.environ.get(name, default))
+    return float(_env(name, str(default)))
 
 
 @dataclass(frozen=True)

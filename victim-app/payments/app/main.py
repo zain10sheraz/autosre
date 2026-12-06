@@ -28,8 +28,8 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings.from_env("payments")
     # Deploy-time config: the "bad config deploy" incident changes these values.
-    max_charge_cents = int(os.environ.get("PAYMENT_MAX_CHARGE_CENTS", "1000000"))
-    provider_latency_ms = float(os.environ.get("PAYMENT_PROVIDER_LATENCY_MS", "20"))
+    max_charge_cents = int(os.environ.get("PAYMENT_MAX_CHARGE_CENTS") or "1000000")
+    provider_latency_ms = float(os.environ.get("PAYMENT_PROVIDER_LATENCY_MS") or "20")
 
     rt = bootstrap(settings, Base)
     app = rt.app
