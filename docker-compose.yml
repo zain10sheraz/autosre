@@ -103,6 +103,7 @@ services:
       <<: *shoplite-env
     ports: ["8002:8000"]
     mem_limit: 256m
+    memswap_limit: 256m  # no swap: the memory limit is a hard limit (OOMKill, not thrash)
     healthcheck: *shoplite-health
     restart: on-failure
     depends_on:
@@ -118,6 +119,7 @@ services:
       <<: *shoplite-env
     ports: ["8003:8000"]
     mem_limit: 256m
+    memswap_limit: 256m  # no swap: the memory limit is a hard limit (OOMKill, not thrash)
     healthcheck: *shoplite-health
     restart: on-failure
     depends_on:
@@ -136,6 +138,7 @@ services:
       PAYMENTS_URL: http://payments:8000
     ports: ["8001:8000"]
     mem_limit: 256m
+    memswap_limit: 256m  # no swap: the memory limit is a hard limit (OOMKill, not thrash)
     healthcheck: *shoplite-health
     restart: on-failure
     depends_on:
