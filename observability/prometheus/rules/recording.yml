@@ -1,0 +1,19 @@
+# Pre-computed series the dashboards (and later the ML features) read.
+groups:
+  - name: shoplite-red
+    interval: 5s
+    rules:
+      - record: service:http_requests:rate30s
+        expr: sum by (service) (rate(http_requests_total[30s]))
+      - record: service:http_errors:ratio30s
+        expr: |
+          sum by (service) (rate(http_requests_total{status=~"5.."}[30s]))
+          / clamp_min(sum by (service) (rate(http_requests_total[30s])), 0.001)
+      - record: service:http_latency_seconds:p95_30s
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(http_request_duration_seconds_bucket[30s])))
+      - record: edge:downstream_errors:ratio30s
+        expr: |
+          sum by (service, target) (rate(downstream_requests_total{status!~"2.."}[30s]))
+          / clamp_min(sum by (service, target) (rate(downstream_requests_total[30s])), 0.001)
