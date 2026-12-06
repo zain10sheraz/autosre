@@ -50,6 +50,7 @@ packages = ["gateway", "chaos"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["chaos/workdir"]
 target-version = "py312"
 
 [tool.ruff.lint]
@@ -62,6 +63,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.mypy]
+exclude = ["chaos/workdir"]
 python_version = "3.12"
 strict = true
 ignore_missing_imports = true
