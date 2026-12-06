@@ -67,9 +67,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 2 (Sat 5 Dec 2026):** ShopLite (orders/payments/inventory), Compose profiles `app` and `load`, Locust, `shoplite` repo created.
 
+**Done — Day 3 (Sun 6 Dec 2026):** Prometheus (scrape, recording and alert rules), Alloy → Loki logs, 3 Grafana dashboards as code (`make up-obs` + `make up-app`). Lesson: Docker Desktop's built-in Kubernetes must stay OFF (it starved the 4.3 GB VM); `up`-based alerts false-fire on an overloaded host.
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 3 — Observability (not started)
+**Current day:** Day 4 — Chaos engine (not started)
 
 **Blockers:** none
 
