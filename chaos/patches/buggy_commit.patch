@@ -1,0 +1,16 @@
+diff --git a/inventory/app/main.py b/inventory/app/main.py
+index c694bc2..5f5c7d6 100644
+--- a/inventory/app/main.py
++++ b/inventory/app/main.py
+@@ -83,7 +83,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
+                 log.warning("insufficient stock", extra={"sku": sku, "wanted": qty})
+                 raise HTTPException(409, f"insufficient stock for {sku}")
+             session.add(Reservation(order_id=body.order_id, sku=sku, qty=qty))
+-            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=item.price_cents))
++            # Bulk pricing: 10% off for 2 units, 5% for 3, and so on.
++            bulk_discount = item.price_cents // (10 * (qty - 1))
++            unit_price = item.price_cents - bulk_discount
++            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=unit_price))
+         session.commit()
+         total = sum(line.qty * line.unit_price_cents for line in lines)
+         return ReserveResponse(order_id=body.order_id, lines=lines, total_cents=total)
