@@ -21,3 +21,6 @@ def make_injector(spec: FailureSpec, ctx: Context) -> Injector:
 
 
 __all__ = ["REGISTRY", "Context", "InjectResult", "Injector", "make_injector", "register"]
+
+
+from . import env  # noqa: E402,F401  (registers the 'env' mechanism)

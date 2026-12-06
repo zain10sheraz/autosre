@@ -39,9 +39,9 @@ class ChaosEngine:
         self.runs_dir, self.now, self.sleep = runs_dir, now, sleep
         self.ctx = Context(workdir, runtime)
 
-    def _ensure_chaos_mode(self) -> None:
+    def _ensure_chaos_mode(self, rebuilt: bool) -> None:
         """Containers must run the bind-mounted workdir code, not the baked-in image code."""
-        stale = [s for s in APP_SERVICES if not self.runtime.is_chaos_mounted(s)]
+        stale = [s for s in APP_SERVICES if rebuilt or not self.runtime.is_chaos_mounted(s)]
         if stale:
             log.info("switching to chaos mode: %s", stale)
             self.runtime.recreate(*stale)
@@ -52,8 +52,8 @@ class ChaosEngine:
         spec = self.config.spec(failure_type)
         if (current := active_run(self.runs_dir)) is not None:
             raise ChaosError(f"run {current.run_id} is still active; revert it first")
-        self.workdir.ensure()
-        self._ensure_chaos_mode()
+        rebuilt = self.workdir.ensure()
+        self._ensure_chaos_mode(rebuilt)
         result = make_injector(spec, self.ctx).inject()
         truth = GroundTruth(
             run_id=new_run_id(failure_type, self.now()),
