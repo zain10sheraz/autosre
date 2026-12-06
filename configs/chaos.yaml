@@ -1,31 +1,96 @@
-# Failure types injected by the chaos engine (implemented on Day 4).
+# Failure types injected by the chaos engine (python -m chaos / make chaos TYPE=...).
 # Each run writes ground truth to bench/runs/<run_id>/truth.json.
+#
+# injector: how the fault is introduced
+#   patch - apply a git patch to the production checkout (a "bad release"), revert = git revert
+#   env   - change deploy-time config in chaos/workdir/chaos.env and recreate the service
+#   sql   - run SQL against Postgres (a "bad migration")
+# cause: the root cause an Investigator should reach. Used only for scoring, never shown to agents.
+# release_note: what the deploy log says. Deliberately realistic, never mentions chaos.
 
 failures:
   memory_leak:
     target: inventory
     description: Allocates memory on every request until the container is OOMKilled
     fix_class: rollback
+    injector: patch
+    cause: >-
+      inventory v1.4.0 keeps a ~300 KB debug blob per reservation in an unbounded in-memory
+      list, so resident memory grows until the container is OOMKilled and restarts.
+    params:
+      patch: chaos/patches/memory_leak.patch
+      commit_message: "feat(inventory): keep a request audit trail for support debugging"
+      release_note: "inventory v1.4.0: request audit trail"
   bad_config:
     target: payments
-    description: Deploys a wrong env var (e.g. PAYMENTS_DB_HOST) so requests fail
+    description: Deploys a stale database credential so payments cannot reach Postgres
     fix_class: config_change
+    injector: env
+    cause: >-
+      A config deploy set PAYMENTS_DB_PASSWORD to a stale credential, so payments cannot
+      authenticate to Postgres, crash-loops, and every charge fails.
+    params:
+      env: {PAYMENTS_DB_PASSWORD: autosre_old}
+      recreate: [payments]
+      release_note: "payments config: rotate database credential"
   db_pool_exhaustion:
     target: orders
-    description: Shrinks the DB pool and holds connections open
+    description: Shrinks the DB pool so requests queue for connections and time out
     fix_class: config_change
+    injector: env
+    cause: >-
+      A config deploy cut the orders DB pool to 2 connections with no overflow and a 1 s
+      timeout; under load requests wait for a connection and fail with pool timeouts.
+    params:
+      env:
+        ORDERS_DB_POOL_SIZE: "2"
+        ORDERS_DB_MAX_OVERFLOW: "0"
+        ORDERS_DB_POOL_TIMEOUT_S: "1"
+      recreate: [orders]
+      release_note: "orders config: tune database connection pool"
   slow_query:
     target: orders
     description: Drops an index so a hot query does a full table scan
     fix_class: migration
+    injector: sql
+    cause: >-
+      A migration dropped index ix_orders_customer_id, so order-history lookups by customer
+      now sequentially scan a 500k-row orders table.
+    params:
+      setup_sql: |
+        INSERT INTO orders.orders (id, customer_id, status, reason, total_cents, created_at)
+        SELECT gen_random_uuid()::text, 'cust-' || (g % 200 + 1), 'confirmed', NULL, 1000,
+               now() - (g || ' seconds')::interval
+        FROM generate_series(1, 500000) g
+        WHERE (SELECT count(*) FROM orders.orders) < 500000;
+        ANALYZE orders.orders;
+      inject_sql: DROP INDEX IF EXISTS orders.ix_orders_customer_id;
+      revert_sql: CREATE INDEX IF NOT EXISTS ix_orders_customer_id ON orders.orders (customer_id);
+      release_note: "orders migration 0007: drop unused index on orders.customer_id"
   buggy_commit:
     target: inventory
     description: Commits code that raises on one endpoint
     fix_class: code_patch
+    injector: patch
+    cause: >-
+      Commit "apply bulk discount to multi-unit lines" divides by (qty - 1) in the reserve
+      handler, raising ZeroDivisionError (HTTP 500) for every single-unit line.
+    params:
+      patch: chaos/patches/buggy_commit.patch
+      commit_message: "feat(inventory): apply bulk discount to multi-unit lines"
+      release_note: "inventory v1.4.1: bulk discount pricing"
   dependency_latency:
     target: payments
-    description: Adds latency to payments so orders time out upstream
+    description: Payment provider gets slow so orders time out waiting for payments
     fix_class: config_change
+    injector: env
+    cause: >-
+      Payment provider latency rose to 3 s (PAYMENT_PROVIDER_LATENCY_MS=3000), above the
+      2 s timeout orders uses for payments, so orders returns 504 payment_timeout.
+    params:
+      env: {PAYMENT_PROVIDER_LATENCY_MS: "3000"}
+      recreate: [payments]
+      release_note: "payments config: switch payment provider endpoint"
 
 defaults:
   duration_seconds: 300
