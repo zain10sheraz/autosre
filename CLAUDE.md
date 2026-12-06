@@ -69,9 +69,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 3 (Sun 6 Dec 2026):** Prometheus (scrape, recording and alert rules), Alloy → Loki logs, 3 Grafana dashboards as code (`make up-obs` + `make up-app`). Lesson: Docker Desktop's built-in Kubernetes must stay OFF (it starved the 4.3 GB VM); `up`-based alerts false-fire on an overloaded host.
 
+**Done — Day 4 (Sun 6 Dec 2026):** chaos engine (`make chaos TYPE=...`, `chaos-revert`, `chaos-run`, `chaos-status`); six failure types verified live; truth JSON in `bench/runs/` (git-ignored); production checkout + deploy log in `chaos/workdir/` (git-ignored). Lessons: `.patch` files must be excluded from whitespace hooks; use 10 load users on the dev VM; always `set -e` in multi-commit scripts.
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 4 — Chaos engine (not started)
+**Current day:** Day 5 — Dataset (not started)
 
 **Blockers:** none
 
