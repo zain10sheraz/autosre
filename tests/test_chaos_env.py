@@ -29,7 +29,7 @@ def test_db_pool_exhaustion_shrinks_pool_of_orders(tmp_path: Path) -> None:
     assert workdir.read_env() == {
         "ORDERS_DB_POOL_SIZE": "1",
         "ORDERS_DB_MAX_OVERFLOW": "0",
-        "ORDERS_DB_POOL_TIMEOUT_S": "1",
+        "ORDERS_DB_POOL_TIMEOUT_S": "0.5",
     }
     assert shell.recreated() == ["orders"]
 

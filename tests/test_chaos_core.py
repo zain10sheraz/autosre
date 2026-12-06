@@ -184,3 +184,15 @@ def test_truth_json_is_valid_standalone(engine: tuple[ChaosEngine, FakeShell]) -
     eng, _ = engine
     truth = eng.inject("demo")
     assert GroundTruth.model_validate_json(truth.path(eng.runs_dir).read_text()) == truth
+
+
+def test_rebuilt_workdir_recreates_every_service_even_if_mounted(
+    engine: tuple[ChaosEngine, FakeShell], source: Path
+) -> None:
+    eng, shell = engine
+    eng.inject("demo")
+    eng.revert()
+    shell.calls.clear()
+    (source / "inventory" / "app" / "main.py").write_text("print('v2')\n")  # ShopLite changed
+    eng.inject("demo")
+    assert {"inventory", "payments", "orders"} <= set(shell.recreated())
