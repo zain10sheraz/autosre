@@ -1,0 +1,31 @@
+# Overlay used only by the chaos engine (python -m chaos):
+#   docker compose -f docker-compose.yml -f docker-compose.chaos.yml ...
+# 1. Services run the bind-mounted production checkout (chaos/workdir/shoplite), so a "bad
+#    release" is a real git commit that takes effect with a container restart, no rebuild.
+# 2. Deploy-time knobs are read from chaos/workdir/chaos.env. Unset means "use the default":
+#    an empty value is treated as unset by the services.
+
+services:
+  inventory:
+    volumes:
+      - ./chaos/workdir/shoplite/common/shoplite_common:/srv/shoplite_common:ro
+      - ./chaos/workdir/shoplite/inventory/app:/srv/app:ro
+
+  payments:
+    volumes:
+      - ./chaos/workdir/shoplite/common/shoplite_common:/srv/shoplite_common:ro
+      - ./chaos/workdir/shoplite/payments/app:/srv/app:ro
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-autosre}:${PAYMENTS_DB_PASSWORD:-${POSTGRES_PASSWORD:-autosre}}@postgres:5432/${POSTGRES_DB:-autosre}
+      PAYMENT_PROVIDER_LATENCY_MS: ${PAYMENT_PROVIDER_LATENCY_MS:-}
+      PAYMENT_MAX_CHARGE_CENTS: ${PAYMENT_MAX_CHARGE_CENTS:-}
+
+  orders:
+    volumes:
+      - ./chaos/workdir/shoplite/common/shoplite_common:/srv/shoplite_common:ro
+      - ./chaos/workdir/shoplite/orders/app:/srv/app:ro
+    environment:
+      DB_POOL_SIZE: ${ORDERS_DB_POOL_SIZE:-}
+      DB_MAX_OVERFLOW: ${ORDERS_DB_MAX_OVERFLOW:-}
+      DB_POOL_TIMEOUT_S: ${ORDERS_DB_POOL_TIMEOUT_S:-}
+      DOWNSTREAM_TIMEOUT_S: ${ORDERS_DOWNSTREAM_TIMEOUT_S:-}

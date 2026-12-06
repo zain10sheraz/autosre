@@ -33,4 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate docker-compose.yml
-        run: docker compose --profile core --profile obs --profile app --profile load config --quiet
+        run: |
+          docker compose --profile core --profile obs --profile app --profile load config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.chaos.yml --profile core --profile app --profile load config --quiet
