@@ -78,7 +78,9 @@ def create_app(
     ) -> OrderOut | JSONResponse:
         order = Order(id=str(uuid.uuid4()), customer_id=body.customer_id, status="pending")
         session.add(order)
-        session.commit()
+        # The order row lives in this request's transaction until the saga finishes, so the
+        # request holds one DB connection while it waits on inventory and payments.
+        session.flush()
 
         try:
             reserved = inventory.post(
@@ -102,7 +104,6 @@ def create_app(
             OrderItem(sku=ln["sku"], qty=ln["qty"], unit_price_cents=ln["unit_price_cents"])
             for ln in data["lines"]
         ]
-        session.commit()
 
         try:
             paid = payments.post(
