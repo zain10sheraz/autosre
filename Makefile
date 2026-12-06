@@ -46,7 +46,7 @@ lint: ## Lint and format check
 	uv run ruff format --check .
 
 typecheck: ## Type check
-	uv run mypy gateway chaos
+	uv run mypy gateway chaos ml
 	@for s in inventory payments orders; do \
 		MYPYPATH=victim-app/common:victim-app/$$s uv run mypy --explicit-package-bases \
 			victim-app/$$s/app victim-app/common/shoplite_common || exit 1; \
