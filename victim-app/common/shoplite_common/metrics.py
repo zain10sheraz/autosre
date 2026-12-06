@@ -13,6 +13,7 @@ from prometheus_client import (
     Counter,
     Gauge,
     Histogram,
+    ProcessCollector,
     generate_latest,
 )
 from sqlalchemy import Engine
@@ -29,6 +30,8 @@ class Metrics:
     def __init__(self, service: str) -> None:
         self.service = service
         self.registry = CollectorRegistry()
+        # process_resident_memory_bytes, process_cpu_seconds_total, open fds: leak/CPU signals
+        ProcessCollector(registry=self.registry)
         self.requests = Counter(
             "http_requests_total",
             "HTTP requests handled",
