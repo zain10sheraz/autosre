@@ -5,8 +5,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
+      # .patch files carry significant blank context lines: never reformat them
       - id: trailing-whitespace
+        exclude: \.patch$
       - id: end-of-file-fixer
+        exclude: \.patch$
       - id: check-yaml
         exclude: ^deploy/helm/
       - id: check-added-large-files

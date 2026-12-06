@@ -15,7 +15,7 @@ failures:
     fix_class: rollback
     injector: patch
     cause: >-
-      inventory v1.4.0 keeps a ~300 KB debug blob per reservation in an unbounded in-memory
+      inventory v1.4.0 keeps a ~330 KB debug blob per reservation in an unbounded in-memory
       list, so resident memory grows until the container is OOMKilled and restarts.
     params:
       patch: chaos/patches/memory_leak.patch
@@ -95,4 +95,4 @@ failures:
 
 defaults:
   duration_seconds: 300
-  load_users: 20
+  load_users: 10  # 20 saturates the 3-core dev VM and makes the baseline itself unhealthy
