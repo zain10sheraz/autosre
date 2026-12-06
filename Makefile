@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -46,7 +46,7 @@ lint: ## Lint and format check
 	uv run ruff format --check .
 
 typecheck: ## Type check
-	uv run mypy gateway
+	uv run mypy gateway chaos
 	@for s in inventory payments orders; do \
 		MYPYPATH=victim-app/common:victim-app/$$s uv run mypy --explicit-package-bases \
 			victim-app/$$s/app victim-app/common/shoplite_common || exit 1; \
@@ -54,8 +54,18 @@ typecheck: ## Type check
 
 check: lint typecheck test ## Everything CI runs
 
-chaos: ## Inject a failure: make chaos TYPE=memory_leak  (Day 4)
-	@echo "Chaos engine arrives on Day 4 (TYPE=$(TYPE))"
+chaos: ## Inject a failure and leave it running: make chaos TYPE=memory_leak
+	@test -n "$(TYPE)" || (uv run python -m chaos list; echo "usage: make chaos TYPE=<type>"; exit 1)
+	uv run python -m chaos inject $(TYPE)
+
+chaos-revert: ## Undo the active failure
+	uv run python -m chaos revert
+
+chaos-run: ## Inject, hold under load, revert: make chaos-run TYPE=slow_query DURATION=120
+	uv run python -m chaos run $(TYPE) $(if $(DURATION),--duration $(DURATION))
+
+chaos-status: ## Show the active failure and recent runs
+	uv run python -m chaos status
 
 bench: ## Run AutoSRE-Bench  (Day 11)
 	@echo "Benchmark arrives on Day 11"
