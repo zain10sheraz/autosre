@@ -22,3 +22,10 @@ One entry per evening: what shipped, what broke, what's next.
 - Broke: first fault test was contaminated. Docker Desktop's built-in Kubernetes was eating the 4.3 GB VM (load 59 on 3 cores), scrapes timed out and ServiceDown fired on healthy services. Zain disabled Kubernetes; re-test clean. Also Grafana's first boot takes ~1 min while it migrates its DB.
 - Caveat: I verified panel *queries and thresholds* through the Prometheus/Grafana APIs; I did not look at the rendered dashboards in a browser.
 - Next: Day 4 — chaos engine (6 injectors, ground-truth JSON, revert).
+
+## Day 4 — Sun 6 Dec 2026
+- Shipped (PRs #8-#14 + docs): process memory/CPU metrics on every service; chaos core (typed config, ground-truth JSON, git-backed production checkout with deploy log, compose overlay, engine, CLI); env, patch and sql injectors; `make chaos`, `chaos-revert`, `chaos-run`, `chaos-status`; hard memory limits (`memswap_limit`); orders now holds one DB transaction across downstream calls.
+- Verified live under Locust load: memory_leak (RSS 108 to 277 MB, OOMKilled and restarted after ~2 min); bad_config (payments crash-loops, `password authentication failed`); db_pool_exhaustion (18% orders errors, DBPoolSaturated); slow_query (history route p50 22 to 115 ms, no alert fires); buggy_commit (62% inventory errors in 12 s, ZeroDivisionError); dependency_latency (payments timeouts cascade to orders, pool 10/10). All six inject and revert with one command; baseline verified restored. 55 tests.
+- Broke / lessons: (1) pre-commit whitespace hooks corrupt `.patch` files and my script kept going, so PR #12 merged with only its compose commit; fixed in #13 with a hook exclusion for `*.patch`. (2) `mem_limit` alone allows swap, so the leak never OOMed. (3) Pool-exhaustion needed an app that holds a transaction open. (4) 20 load users saturate the 3-core VM. (5) The laptop suspended once mid-run; timings from that run were discarded.
+- Not yet verified: the chaos engine has only been run on this machine; `dvc`/dataset use arrives Day 5.
+- Next: Day 5 — dataset: loop chaos + normal runs, export labelled metric windows and logs, DVC pipeline.
