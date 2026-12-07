@@ -24,8 +24,10 @@ class PatchInjector(Injector):
 
     def revert(self, state: dict[str, Any]) -> None:
         wd = self.ctx.workdir
+        already = wd.is_reverted(state["sha"])  # an interrupted earlier revert may have landed
         new_sha = wd.revert_commit(state["sha"])
-        wd.record_deploy(
-            self.spec.target, "code", new_sha, "rollback: " + self.spec.params["release_note"]
-        )
-        self._restart()
+        if not already:
+            wd.record_deploy(
+                self.spec.target, "code", new_sha, "rollback: " + self.spec.params["release_note"]
+            )
+        self._restart()  # always restart: the container may still run the old code
