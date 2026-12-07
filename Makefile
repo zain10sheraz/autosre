@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -72,6 +72,9 @@ dataset-plan: ## List the episodes the dataset collector will record
 
 dataset-collect: ## Record labelled episodes into data/raw (~2 h, resumable): make dataset-collect
 	uv run python -m ml.dataset collect $(if $(ONLY),--only $(ONLY))
+
+dataset: ## Rebuild labelled windows from data/raw (dvc repro, Day 5)
+	uv run dvc repro
 
 bench: ## Run AutoSRE-Bench  (Day 11)
 	@echo "Benchmark arrives on Day 11"

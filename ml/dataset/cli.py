@@ -1,8 +1,9 @@
-"""python -m ml.dataset plan | status | collect [--only ID ...] [--force]"""
+"""python -m ml.dataset plan | status | collect [--only ID ...] [--force] | windows"""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 
@@ -23,10 +24,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("plan", help="list the planned episodes")
     sub.add_parser("status", help="which episodes are already collected")
+    sub.add_parser("windows", help="build labelled windows from data/raw into data/processed")
     collect = sub.add_parser("collect", help="record episodes from the live stack")
     collect.add_argument("--only", nargs="*", help="episode ids, e.g. memory_leak-01")
     collect.add_argument("--force", action="store_true", help="redo completed episodes")
     args = parser.parse_args(argv)
+
+    if args.command == "windows":
+        from .windows import run
+
+        print(json.dumps(run(), indent=2, sort_keys=True))
+        return 0
 
     cfg, chaos_cfg = load_config(), load_chaos()
     episodes = plan_episodes(cfg, chaos_cfg)
