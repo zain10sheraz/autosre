@@ -80,3 +80,25 @@ def test_buggy_commit_really_raises_for_single_unit_lines(
     )
     with pytest.raises(ZeroDivisionError):
         eval(expr.split("=", 1)[1], {"item": type("I", (), {"price_cents": price_cents}), "qty": 1})
+
+
+def test_revert_is_idempotent_after_an_interrupted_rollback(
+    real_checkout: tuple[Workdir, FakeShell],
+) -> None:
+    """The git revert landed but the run was never marked reverted: reverting again must work."""
+    workdir, shell = real_checkout
+    inj = injector("buggy_commit", workdir, shell)
+    result = inj.inject()
+    sha = result.state["sha"]
+    assert not workdir.is_reverted(sha)
+
+    workdir.revert_commit(sha)  # simulates the rollback that was interrupted afterwards
+    assert workdir.is_reverted(sha)
+    commits_before = len(workdir.log(20))
+
+    inj.revert(result.state)  # must not raise "nothing to revert"
+    assert len(workdir.log(20)) == commits_before  # no second revert commit
+    assert shell.recreated()[-1] == "inventory"  # still restarts the service
+    assert (
+        sum("rollback" in d["summary"] for d in workdir.deploys()) == 0
+    )  # no duplicate deploy entry

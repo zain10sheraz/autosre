@@ -100,8 +100,18 @@ class Workdir:
         self.git("commit", "-q", "-m", message)
         return self.head()
 
+    def is_reverted(self, sha: str) -> bool:
+        """True if a later commit already reverts `sha` (e.g. an interrupted rollback)."""
+        full = self.git("rev-parse", sha)
+        found = self.git(
+            "log", "--format=%H", "--fixed-strings", f"--grep=This reverts commit {full}"
+        )
+        return bool(found)
+
     def revert_commit(self, sha: str) -> str:
-        self.git("revert", "--no-edit", sha)
+        """git revert, idempotent: reverting an already-reverted commit is a no-op."""
+        if not self.is_reverted(sha):
+            self.git("revert", "--no-edit", sha)
         return self.head()
 
     def diff(self, sha: str) -> str:
