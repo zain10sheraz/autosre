@@ -1,0 +1,18 @@
+# Reproducible dataset pipeline. Raw episodes (data/raw) are tracked by data/raw.dvc after
+# `make dataset-collect`; this stage turns them into labelled windows.
+stages:
+  windows:
+    cmd: uv run python -m ml.dataset windows
+    deps:
+      - data/raw
+      - configs/dataset.yaml
+      - ml/dataset
+    outs:
+      - data/processed/windows.parquet
+      - data/processed/sequences.npy
+      - data/processed/sequence_mask.npy
+      - data/processed/sequence_index.json
+      - data/processed/logs.parquet
+    metrics:
+      - data/processed/summary.json:
+          cache: false
