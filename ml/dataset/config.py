@@ -66,12 +66,19 @@ class LogConfig(BaseModel):
     limit: int = 5000
 
 
+class ValidationConfig(BaseModel):
+    warmup_seconds: int = 15
+    min_z: float = 3.0
+
+
 class DatasetConfig(BaseModel):
     endpoints: Endpoints
     step_seconds: int = 5
     collect: CollectConfig
     windows: WindowConfig
     splits: SplitConfig
+    expected_signals: dict[str, list[str]] = Field(default_factory=dict)
+    validation: ValidationConfig = Field(default_factory=ValidationConfig)
     metrics: list[MetricSpec]
     logs: LogConfig
 
