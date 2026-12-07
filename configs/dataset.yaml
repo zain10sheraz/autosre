@@ -36,6 +36,19 @@ splits:
   chaos: {1: train, 2: train, 3: test}
   normal: {1: train, 2: train, 3: test}
 
+# Series that must visibly shift during each failure (used by `python -m ml.dataset validate`
+# to catch episodes whose label does not match what the metrics show).
+expected_signals:
+  memory_leak: ["rss_mb|inventory", "uptime_s|inventory"]
+  bad_config: ["up|payments", "edge_err|orders|payments", "uptime_s|payments"]
+  db_pool_exhaustion: ["pool_util|orders", "err_ratio|orders", "p95|orders"]
+  slow_query: ["route_p95|orders|GET|/orders", "cpu|postgres"]
+  buggy_commit: ["err_ratio|inventory", "edge_err|orders|inventory"]
+  dependency_latency: ["edge_p95|orders|payments", "edge_err|orders|payments", "p95|payments"]
+validation:
+  warmup_seconds: 15          # ignore the first seconds after injection (30 s rate lag)
+  min_z: 3.0                  # a shift must exceed 3 baseline standard deviations
+
 # Every series is one PromQL expression; `by` names the labels that identify one series.
 metrics:
   - {name: req_rate, absent: zero, expr: "service:http_requests:rate30s", by: [service]}
