@@ -1,4 +1,4 @@
-"""python -m ml.dataset plan | status | collect [--only ID ...] [--force] | windows"""
+"""python -m ml.dataset plan | status | collect [--only ID ...] [--force] | windows | validate"""
 
 from __future__ import annotations
 
@@ -24,11 +24,20 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("plan", help="list the planned episodes")
     sub.add_parser("status", help="which episodes are already collected")
+    sub.add_parser("validate", help="check each fault is visible in its expected metrics")
     sub.add_parser("windows", help="build labelled windows from data/raw into data/processed")
     collect = sub.add_parser("collect", help="record episodes from the live stack")
     collect.add_argument("--only", nargs="*", help="episode ids, e.g. memory_leak-01")
     collect.add_argument("--force", action="store_true", help="redo completed episodes")
     args = parser.parse_args(argv)
+
+    if args.command == "validate":
+        from .validate import render, validate_raw
+
+        cfg = load_config()
+        checks = validate_raw(RAW_DIR, cfg)
+        print(render(checks, cfg))
+        return 0 if checks and all(c.ok for c in checks) else 1
 
     if args.command == "windows":
         from .windows import run
