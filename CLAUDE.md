@@ -79,11 +79,13 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 8 (Wed 9 Dec 2026):** LangGraph agents: Triage + Investigator with typed state, 7 read-only Pydantic tools, trace events (+ optional Langfuse), `make agent TYPE=<failure> [NOML=1]` scores a live fault against ground truth; gateway got per-task params, 429 wait-and-retry, empty-reply fallback. Live: correct service + change ref on bad_config, buggy_commit, memory_leak (7 single runs; not an accuracy rate). Guards: no answer before probing, no missing citations, must read a change before blaming it, no "unknown" before 3 probes. Lessons: gpt-oss emits empty replies when a prompt talks about "tools"; free-tier limits (Groq 8k tokens/min, Gemini 503s) dominate latency; keep WSL memory in check (`autoMemoryReclaim`, no Grafana for agent runs).
 
-**Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
+**Done — Day 9 (Wed 9 Dec 2026), code complete; live PR not yet verified:** Fixer (mechanical `git revert` rollbacks; LLM search/replace code patches; config/migration/restart are plans that wait for a human), sandbox container tests (no network, read-only, 256 MB; real red/green signal confirmed), deterministic guardrails + LLM Reviewer, publisher (refuses any repo not named `shoplite`, never force-pushes, token via env only). Live on `buggy_commit`: diagnosis, rollback branch, 26 sandbox tests, reviewer approve, stopped at a local branch (no token). Lessons: sandbox needs test-only deps; verify "tests catch the bug" on the exact sha; run one heavy command at a time (WSL crashes under memory pressure).
 
-**Current day:** Day 9 — Agents II (Fixer, Reviewer, PR on `shoplite`; not started)
+**Process:** NEVER commit or push to `main` directly. Every piece of work goes on a `feat/...` branch, pushed to GitHub early so Zain can see it; then a PR, CI green, squash-merge, pull `main`.
 
-**Blockers:** Day 9 needs a GitHub fine-grained token (Contents + Pull requests write on `shoplite`) in `.env` as `GITHUB_TOKEN`. Langfuse keys are optional (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`); tracing is only tested with a fake client until then.
+**Current day:** Day 10 — Agents III (human approval endpoint, postmortem, pgvector incident memory, `api/`). Open item first: the first real PR on `shoplite`.
+
+**Blockers:** `GITHUB_TOKEN` is still empty in `~/projects/autosre/.env` (WSL path). Needed once, to open the first real PR (fine-grained token, only `shoplite`, Contents + Pull requests read/write). Langfuse keys are optional (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`); tracing is only tested with a fake client until then.
 
 (Update this section at the end of every day.)
 

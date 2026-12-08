@@ -2,14 +2,36 @@
 
 graph:
   max_investigation_steps: 8   # tool calls the Investigator may make before it must conclude
-  max_fix_attempts: 2
+  max_fix_attempts: 2          # Fixer tries (a rejected or failing attempt is retried with feedback)
   max_llm_retries: 2           # re-asks when the model returns invalid JSON
-  use_ml_tools: true
-  min_probes_before_unknown: 3           # false = "LLM-only" ablation: no ranker prefetch, no rank tool
+  use_ml_tools: true           # false = "LLM-only" ablation: no ranker prefetch, no rank tool
+  min_probes_before_unknown: 3 # an "unknown" verdict is refused before this many probes
 
 llm:
   triage_max_tokens: 1200      # thinking models need room (empty replies below ~512)
   investigator_max_tokens: 1500
+
+# The Fixer works in a clone of the production checkout, never in production itself.
+fix:
+  workspace_root: chaos/workdir/fixes
+  open_prs: true               # needs GITHUB_TOKEN + GITHUB_FIX_REPO; otherwise status fix_ready
+  min_confidence: 0.5          # unverified diagnoses are capped at 0.3, so they never reach the Fixer
+  allowed_repo_names: [shoplite]   # the publisher refuses to push anywhere else (e.g. autosre)
+  base_branch_prefix: deployed/    # PR base: the deployed state at incident time
+  fix_branch_prefix: autosre/fix-
+  fixer_max_tokens: 3000
+  reviewer_max_tokens: 1500
+  sandbox:                     # tests run in a throwaway container: no network, read-only, small
+    image: autosre-sandbox
+    dockerfile: agents/fix/sandbox.Dockerfile
+    build_context: victim-app
+    memory: 256m
+    cpus: 1.0
+    timeout_s: 180
+    tests_path: tests
+  limits:                      # bigger diffs than this go to a human
+    max_files: 6
+    max_changed_lines: 150
 
 guardrails:
   # Actions the agents may take without a human

@@ -1,9 +1,10 @@
-"""The incident graph: triage -> (investigate)* -> conclude. Fixer and Reviewer join on Day 9.
+"""The incident graph: triage -> (investigate)* -> [conclude] -> fix -> review -> open_pr.
 
-START -> triage -> investigate --diagnosed--> END
-                      |  ^
-                      |  +-- more evidence needed (loop, bounded by max_investigation_steps)
-                      +-- budget spent / unparseable --> conclude -> END
+START -> triage -> investigate --diagnosed--> (fixable?) --yes--> fix -> review --approve--> open_pr
+                      |  ^                         |no                  ^   |                    |
+                      |  +-- more evidence         v                    +---+ revise             v
+                      |      (bounded loop)       END                  (attempts left)           END
+                      +-- budget spent --> conclude --(fixable?)--> fix ...
 """
 
 from __future__ import annotations
@@ -12,16 +13,21 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
+from agents.nodes.fix_nodes import fix, fixable, open_pr, review, route_after_review
 from agents.nodes.nodes import AgentDeps, conclude, investigate_step, triage
 from agents.state import Alert, IncidentState
 
 
 def route_after_investigate(state: IncidentState, deps: AgentDeps) -> str:
     if state.diagnosis is not None:
-        return "done"
+        return route_after_diagnosis(state, deps)
     if state.steps >= deps.cfg.graph.max_investigation_steps:
         return "conclude"
     return "investigate"
+
+
+def route_after_diagnosis(state: IncidentState, deps: AgentDeps) -> str:
+    return "fix" if fixable(state, deps) else "done"
 
 
 def build_graph(deps: AgentDeps) -> Any:
@@ -29,20 +35,35 @@ def build_graph(deps: AgentDeps) -> Any:
     graph.add_node("triage", lambda s: triage(s, deps))
     graph.add_node("investigate", lambda s: investigate_step(s, deps))
     graph.add_node("conclude", lambda s: conclude(s, deps))
+    graph.add_node("fix", lambda s: fix(s, deps))
+    graph.add_node("review", lambda s: review(s, deps))
+    graph.add_node("open_pr", lambda s: open_pr(s, deps))
     graph.add_edge(START, "triage")
     graph.add_edge("triage", "investigate")
     graph.add_conditional_edges(
         "investigate",
         lambda s: route_after_investigate(s, deps),
-        {"investigate": "investigate", "conclude": "conclude", "done": END},
+        {"investigate": "investigate", "conclude": "conclude", "fix": "fix", "done": END},
     )
-    graph.add_edge("conclude", END)
+    graph.add_conditional_edges(
+        "conclude",
+        lambda s: route_after_diagnosis(s, deps),
+        {"fix": "fix", "done": END},
+    )
+    graph.add_edge("fix", "review")
+    graph.add_conditional_edges(
+        "review",
+        lambda s: route_after_review(s, deps),
+        {"fix": "fix", "open_pr": "open_pr", "done": END},
+    )
+    graph.add_edge("open_pr", END)
     return graph.compile()
 
 
 def run_incident(alert: Alert, deps: AgentDeps) -> IncidentState:
+    steps = deps.cfg.graph.max_investigation_steps + 2 * deps.cfg.graph.max_fix_attempts
     out = build_graph(deps).invoke(
         IncidentState(alert=alert),
-        config={"recursion_limit": 10 + 2 * deps.cfg.graph.max_investigation_steps},
+        config={"recursion_limit": 20 + 2 * steps},
     )
     return out if isinstance(out, IncidentState) else IncidentState.model_validate(out)

@@ -408,6 +408,7 @@ services = [
 agents = [
     { name = "langfuse" },
     { name = "langgraph" },
+    { name = "pygithub" },
 ]
 dev = [
     { name = "dvc" },
@@ -470,6 +471,7 @@ provides-extras = ["services", "ml", "agents"]
 agents = [
     { name = "langfuse", specifier = ">=2.50" },
     { name = "langgraph", specifier = ">=0.2" },
+    { name = "pygithub", specifier = ">=2.4" },
 ]
 dev = [
     { name = "dvc", specifier = ">=3.67.1" },

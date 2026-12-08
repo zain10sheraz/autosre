@@ -57,9 +57,38 @@ class ToolsCfg(_Strict):
         return path if path.is_absolute() else REPO_ROOT / path
 
 
+class SandboxCfg(_Strict):
+    image: str
+    dockerfile: Path
+    build_context: Path
+    memory: str
+    cpus: float = Field(gt=0)
+    timeout_s: int = Field(ge=10)
+    tests_path: str
+
+
+class LimitsCfg(_Strict):
+    max_files: int = Field(ge=1)
+    max_changed_lines: int = Field(ge=1)
+
+
+class FixCfg(_Strict):
+    workspace_root: Path
+    open_prs: bool  # false: stop at a reviewed, tested branch (status fix_ready)
+    min_confidence: float = Field(ge=0, le=1)  # below this, a diagnosis is not acted on
+    allowed_repo_names: list[str]  # the publisher refuses any other repository
+    base_branch_prefix: str  # branch holding the deployed state the PR is made against
+    fix_branch_prefix: str
+    fixer_max_tokens: int = Field(ge=256)
+    reviewer_max_tokens: int = Field(ge=256)
+    sandbox: SandboxCfg
+    limits: LimitsCfg
+
+
 class AgentsConfig(_Strict):
     graph: GraphCfg
     llm: LlmCfg
+    fix: FixCfg
     guardrails: GuardrailCfg
     memory: MemoryCfg
     tools: ToolsCfg

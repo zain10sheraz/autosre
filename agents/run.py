@@ -65,6 +65,22 @@ def render(state: IncidentState) -> str:
             f"  mechanism: {d.mechanism}",
             *[f"  evidence:  {e}" for e in d.evidence],
         ]
+    if f := state.fix:
+        out.append(f"FIX attempt {f.attempt}: {f.plan.kind} -- {f.plan.description}")
+        if f.files:
+            out.append(f"  files: {', '.join(f.files)} ({f.changed_lines} changed lines)")
+        if f.tests:
+            out.append(
+                f"  sandbox tests: {'passed' if f.tests.passed else 'FAILED'} "
+                f"({f.tests.duration_s}s)"
+            )
+        if f.error:
+            out.append(f"  fix error: {f.error}")
+    if r := state.review:
+        out.append(f"REVIEW: {r.verdict} {'; '.join(r.reasons)[:300]}")
+        out += [f"  [{'ok' if x.passed else 'FAIL'}] {x.rule}: {x.detail}" for x in r.findings]
+    if p := state.pr:
+        out.append(f"PR: {p.url}" if p.opened else f"PR not opened: {p.reason}")
     if state.error:
         out.append(f"error: {state.error}")
     return "\n".join(out)
@@ -77,11 +93,14 @@ def main() -> None:
     parser.add_argument("--chaos", help="failure type to inject (see `make chaos`)")
     parser.add_argument("--hold", type=int, default=120, help="seconds to let the fault develop")
     parser.add_argument("--no-ml", action="store_true", help="LLM-only: no ranker hint or tool")
+    parser.add_argument(
+        "--no-fix", action="store_true", help="diagnose only: skip Fixer/Reviewer/PR"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     load_dotenv(ROOT / ".env")
 
-    runtime = build_runtime(use_ml=False if args.no_ml else None)
+    runtime = build_runtime(use_ml=False if args.no_ml else None, with_fixer=not args.no_fix)
     prom = runtime.ctx.prom
     if not args.chaos:
         print(render(runtime.investigate(make_alert(prom, time.time() - 5))))
@@ -118,6 +137,11 @@ def main() -> None:
         "ref_correct": bool(d and truth.deploy_ref and d.suspected_change_ref == truth.deploy_ref),
         "seconds_to_diagnosis": round(time.time() - as_of, 1),
         "ml": not args.no_ml,
+        "fix_kind": state.fix.plan.kind if state.fix else None,
+        "fix_tests_passed": bool(state.fix and state.fix.tests and state.fix.tests.passed),
+        "review": state.review.verdict if state.review else None,
+        "pr_url": state.pr.url if state.pr else None,
+        "status": state.status,
     }
     out_dir = ROOT / "bench" / "runs" / truth.run_id
     out_dir.mkdir(parents=True, exist_ok=True)
