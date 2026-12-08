@@ -16,3 +16,21 @@ stages:
     metrics:
       - data/processed/summary.json:
           cache: false
+  rca:
+    # Root-cause ranker: tunes on training episodes, writes the fitted ranker and the results.
+    cmd: uv run python -m ml.rca.run
+    deps:
+      - data/processed/windows.parquet
+      - data/processed/sequences.npy
+      - data/processed/sequence_mask.npy
+      - data/processed/sequence_index.json
+      - data/processed/logs.parquet
+      - data/raw
+      - configs/rca.yaml
+      - ml/rca
+      - ml/detection/data.py
+    outs:
+      - data/processed/rca_model.json
+    metrics:
+      - docs/results/rca.json:
+          cache: false

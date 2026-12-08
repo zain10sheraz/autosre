@@ -1,0 +1,33 @@
+# Root-cause ranker (python -m ml.rca.run). See docs/learning/day7.md.
+data_dir: data/processed
+raw_dir: data/raw
+seed: 42
+
+anomaly:
+  z_clip: 20.0            # one exploding series cannot dominate (a series flat while healthy -> huge z)
+  std_floor_rel: 0.05     # baseline std is at least 5% of the baseline mean ...
+  std_floor_abs: 0.001    # ... and at least this much
+  top_k: 3                # service anomaly = mean of its k most anomalous series
+  tau: 4.0                # score -> [0, 1) squashing scale: a = 1 - exp(-score / tau)
+
+propagation:
+  alpha: 0.85             # PageRank damping
+  retain: 1.0             # how much a service keeps of its own anomaly vs passing blame to dependencies
+  epsilon: 0.05           # baseline pull toward a healthy dependency
+
+changes:
+  lookback_seconds: 300   # deploys/config changes this recent count as evidence
+  decay_seconds: 120      # evidence strength decays with this time constant
+  boost: 2.0              # score multiplier = 1 + boost * change_strength
+
+# Parameter grids searched on TRAINING episodes only (first entries are the simplest defaults).
+tuning:
+  top_k: [3, 1, 5]
+  tau: [4.0, 2.0, 8.0]
+  retain: [1.0, 0.5, 2.0, 4.0]
+  boost: [2.0, 1.0, 4.0]
+
+# Stress test: random benign deploys on random services inside the lookback window, so a recent
+# change is not automatically the culprit.
+decoys:
+  per_window: 2

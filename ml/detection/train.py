@@ -57,7 +57,13 @@ def run_one(
 
 
 def log_to_mlflow(
-    cfg: DetectionConfig, result: dict[str, Any], detector: Detector, n_train: int, n_test: int
+    cfg: DetectionConfig,
+    result: dict[str, Any],
+    detector: Detector,
+    n_train: int,
+    n_test: int,
+    series: list[str],
+    step_seconds: int,
 ) -> str:
     """One MLflow run per model; returns the model URI of the logged artifact (if any)."""
     with mlflow.start_run(run_name=result["name"]):
@@ -74,6 +80,15 @@ def log_to_mlflow(
         mlflow.log_metrics({k: v for k, v in result["metrics"].items() if v == v})  # drop NaN
         mlflow.log_metrics({f"recall.{k}": v for k, v in result["recall_by_type"].items()})
         mlflow.log_dict(result, "result.json")
+        # What the serving API needs to rebuild the exact model input.
+        mlflow.log_dict(
+            {
+                "series": series,
+                "step_seconds": step_seconds,
+                "top_k": cfg.lstm_autoencoder.top_k_series,
+            },
+            "serving.json",
+        )
         model_uri = ""
         if isinstance(detector, IsolationForestDetector):
             # Types the skops serializer cannot vouch for; we trained and saved this file ourselves.
@@ -144,7 +159,7 @@ def main() -> None:
     uris: dict[str, str] = {}
     for name, factory in build_factories(cfg, logs).items():
         result, detector = run_one(name, factory, cfg, pool, test)
-        uris[name] = log_to_mlflow(cfg, result, detector, n_healthy, len(test))
+        uris[name] = log_to_mlflow(cfg, result, detector, n_healthy, len(test), test.series, step)
         m = result["metrics"]
         log.info(
             "%-17s P=%.3f R=%.3f F1=%.3f AUROC=%.3f FPR=%.3f",
@@ -159,7 +174,7 @@ def main() -> None:
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(markdown(results, n_healthy, len(test), int(test.y.sum())))
-    (REPORT.parent / "detection.json").write_text(json.dumps(results, indent=2))
+    (REPORT.parent / "detection.json").write_text(json.dumps(results, indent=2) + "\n")
 
     registrable = [r for r in results if uris.get(r["name"])]
     best = max(registrable, key=lambda r: r["metrics"]["f1"])
