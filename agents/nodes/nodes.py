@@ -69,6 +69,8 @@ class Step(BaseModel):
 
 
 CITATION = re.compile(r"\[(t\d+)\]")
+READ_CHANGE_TOOLS = {"git_diff", "get_service_config"}
+CHANGE_FIXES = {"rollback", "code_patch", "config_change"}
 
 
 def ungrounded(diagnosis: Diagnosis, calls: list[ToolCall]) -> str | None:
@@ -79,6 +81,18 @@ def ungrounded(diagnosis: Diagnosis, calls: list[ToolCall]) -> str | None:
     """
     if not calls:
         return "You have not requested any probe yet, so you have no evidence. Request a probe."
+    if (
+        diagnosis.suspected_change_ref
+        and diagnosis.fix_class in CHANGE_FIXES
+        and not any(c.tool in READ_CHANGE_TOOLS and not c.error for c in calls)
+    ):
+        # Timing alone is weak evidence, and the mechanism would be a guess (seen live: a
+        # "global slice" invented for a Python service). Make the model read what changed.
+        return (
+            f"You blame change {diagnosis.suspected_change_ref} but have not read it. Request "
+            "git_diff (code change) or get_service_config (config change) to confirm what it "
+            "changed, then give your diagnosis citing that result."
+        )
     known = {c.id for c in calls}
     missing = sorted({c for e in diagnosis.evidence for c in CITATION.findall(e)} - known)
     if missing:

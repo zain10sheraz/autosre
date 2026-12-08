@@ -117,18 +117,29 @@ def tool_step(tool: str, **args: Any) -> str:
     return json.dumps({"thought": "check", "action": "tool", "tool": tool, "args": args})
 
 
-FINAL = json.dumps(
-    {
-        "thought": "done",
-        "action": "final",
-        "diagnosis": {
-            "root_cause_service": "payments",
-            "summary": "payments config change broke DB auth",
-            "mechanism": "a rotated credential no longer matches the database",
-            "evidence": ["config changed 2 min before errors [t1]"],
-            "fix_class": "config_change",
-            "confidence": 0.9,
-            "suspected_change_ref": "config-abc",
-        },
-    }
+def final_answer(
+    fix_class: str, ref: str | None, evidence: str = "errors began at 12:00 [t1]"
+) -> str:
+    return json.dumps(
+        {
+            "thought": "done",
+            "action": "final",
+            "diagnosis": {
+                "root_cause_service": "payments",
+                "summary": "payments is failing",
+                "mechanism": "a rotated credential no longer matches the database",
+                "evidence": [evidence],
+                "fix_class": fix_class,
+                "confidence": 0.9,
+                "suspected_change_ref": ref,
+            },
+        }
+    )
+
+
+# No change is blamed, so no change has to be read first.
+FINAL = final_answer("restart", None)
+# Blames a config change: the Investigator must have read it (get_service_config) first.
+FINAL_CHANGE = final_answer(
+    "config_change", "config-abc", "config changed 2 min before errors [t2]"
 )

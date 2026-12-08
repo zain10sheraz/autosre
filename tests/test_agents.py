@@ -20,11 +20,13 @@ from ml.dataset.sources import LogLine, Series
 from tests.agents_fakes import (
     AS_OF,
     FINAL,
+    FINAL_CHANGE,
     TRIAGE,
     FakeLoki,
     FakeProm,
     ScriptedLLM,
     deploy_line,
+    final_answer,
     make_context,
     make_deps,
     tool_step,
@@ -229,7 +231,14 @@ def test_graph_triage_investigate_diagnose(tmp_path: Path) -> None:
     ctx = make_context(
         tmp_path, deploys=[deploy_line(2, "payments", "config", "config-abc", "rotate credential")]
     )
-    llm = ScriptedLLM([TRIAGE, tool_step("get_recent_deploys", minutes=30), FINAL])
+    llm = ScriptedLLM(
+        [
+            TRIAGE,
+            tool_step("get_recent_deploys", minutes=30),
+            tool_step("get_service_config", service="payments"),
+            FINAL_CHANGE,
+        ]
+    )
     state = run_incident(ALERT, make_deps(llm, ctx))
     assert state.status == "diagnosed" and state.diagnosis is not None
     assert (
@@ -237,13 +246,13 @@ def test_graph_triage_investigate_diagnose(tmp_path: Path) -> None:
         and state.diagnosis.fix_class == "config_change"
     )
     assert state.triage is not None and state.triage.severity == "sev1"
-    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys"]
+    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys", "get_service_config"]
     assert "rotate credential" in state.tool_calls[0].observation
-    assert state.usage.llm_calls == 3 and state.usage.prompt_tokens == 30
+    assert state.usage.llm_calls == 4 and state.usage.prompt_tokens == 40
     kinds = [e.kind for e in state.trace]
-    assert kinds.count("llm") == 3 and kinds.count("tool") == 1 and "node" in kinds
-    # the Investigator sees the observation, tagged with its id, in the next prompt
-    assert "[t1] get_recent_deploys" in llm.calls[-1]["messages"][-1]["content"]
+    assert kinds.count("llm") == 4 and kinds.count("tool") == 2 and "node" in kinds
+    # the Investigator sees each observation, tagged with its id, in the next prompt
+    assert "[t1] get_recent_deploys" in llm.calls[2]["messages"][-1]["content"]
     # the system prompt lists the tools and the budget but no placeholder is left unfilled
     system = llm.calls[1]["messages"][0]["content"]
     assert (
@@ -271,6 +280,28 @@ def test_final_answer_before_any_probe_is_rejected(tmp_path: Path) -> None:
     assert state.steps == 2  # the refused answer cost a step
     assert "not requested any probe" in llm.calls[2]["messages"][-1]["content"]
     assert any(e.error and "rejected final answer" in e.output for e in state.trace)
+
+
+def test_blaming_a_change_requires_reading_it_first(tmp_path: Path) -> None:
+    # Timing alone (deploys) is not enough to name a change; the mechanism must come from the
+    # diff or config. The first answer is refused, the model reads the config, then it passes.
+    ctx = make_context(
+        tmp_path, deploys=[deploy_line(2, "payments", "config", "config-abc", "rotate credential")]
+    )
+    blames_unread = final_answer("config_change", "config-abc", "deployed 2 min ago [t1]")
+    llm = ScriptedLLM(
+        [
+            TRIAGE,
+            tool_step("get_recent_deploys", minutes=30),
+            blames_unread,
+            tool_step("get_service_config", service="payments"),
+            FINAL_CHANGE,
+        ]
+    )
+    state = run_incident(ALERT, make_deps(llm, ctx, max_steps=5))
+    assert state.status == "diagnosed" and state.diagnosis is not None
+    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys", "get_service_config"]
+    assert "have not read it" in llm.calls[3]["messages"][-1]["content"]
 
 
 def test_final_answer_citing_a_missing_result_is_rejected(tmp_path: Path) -> None:

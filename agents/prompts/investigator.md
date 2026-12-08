@@ -22,7 +22,10 @@ read-only probes, then write a diagnosis a human on call can act on. You cannot 
    exactly the symptoms you observed.
 4. You have at most {max_steps} probe requests. Do not repeat a request. Stop as soon as you can
    explain the evidence; do not spend steps for completeness.
-5. Your very first reply must request a probe: you have observed nothing yet. A diagnosis may
+5. Before you blame a specific change (set suspected_change_ref), you must have read it:
+   git_diff for a code commit, get_service_config for a config change. Matching timing alone is
+   not enough; your mechanism must come from what the diff or config actually says.
+6. Your very first reply must request a probe: you have observed nothing yet. A diagnosis may
    only rest on probe results you actually received, cited by id like [t2]. If the probes show
    nothing wrong, say so (root_cause_service "unknown", fix_class "none", low confidence).
 
