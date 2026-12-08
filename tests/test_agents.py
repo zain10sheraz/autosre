@@ -304,6 +304,30 @@ def test_blaming_a_change_requires_reading_it_first(tmp_path: Path) -> None:
     assert "have not read it" in llm.calls[3]["messages"][-1]["content"]
 
 
+def test_forced_final_answer_is_flagged_when_unverified(tmp_path: Path) -> None:
+    # Budget spent; the model blames a config change it never read. It is kept (no steps left to
+    # ask again) but marked UNVERIFIED with capped confidence.
+    llm = ScriptedLLM(
+        [TRIAGE]
+        + [tool_step("get_recent_deploys", minutes=m) for m in (5, 10)]
+        + [FINAL_CHANGE.replace("[t2]", "[t1]")]
+    )
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=2))
+    d = state.diagnosis
+    assert state.status == "diagnosed" and d is not None
+    assert d.confidence == 0.3 and d.evidence[-1].startswith("UNVERIFIED: You blame change")
+
+
+def test_failed_llm_step_costs_a_step_but_does_not_abort(tmp_path: Path) -> None:
+    # step 1 gets only junk (3 tries); step 2 works, so the investigation still gets its probes
+    llm = ScriptedLLM(
+        [TRIAGE, "junk", "junk", "junk", tool_step("get_recent_deploys", minutes=30), FINAL]
+    )
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=4))
+    assert state.status == "diagnosed" and state.steps == 2
+    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys"]
+
+
 def test_unknown_verdict_needs_a_minimum_of_probes(tmp_path: Path) -> None:
     gives_up = final_answer("none", None, "nothing found [t1]").replace('"payments"', '"unknown"')
     llm = ScriptedLLM(

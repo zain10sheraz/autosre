@@ -233,8 +233,10 @@ def _decide(
         )
     except InvalidModelOutputError as exc:
         node.set(output=str(exc), error=True)
-        # give up on the loop: steps at the limit routes to conclude
-        return {**base, "error": str(exc), "steps": deps.cfg.graph.max_investigation_steps}
+        # A failed step (provider outage, junk replies) costs one step but does not abort: the next
+        # try may work, and aborting would hand the answer to `conclude`, which has no probes to
+        # check it against (seen live: a 503 burst turned a 1-probe run into an unchecked answer).
+        return {**base, "error": str(exc), "steps": state.steps + 1}
 
     if step.action == "final" and step.diagnosis is not None:
         rejection = ungrounded(
@@ -343,8 +345,18 @@ def _force_final(
         )
         if step.diagnosis is None:
             raise InvalidModelOutputError("no diagnosis in the final reply")
-        node.set(output=step.diagnosis.model_dump_json())
-        return {"status": "diagnosed", "diagnosis": step.diagnosis}
+        diagnosis = step.diagnosis
+        if (problem := ungrounded(diagnosis, state.tool_calls)) is not None:
+            # No steps left to ask again: keep the answer but mark it and cap the confidence, so
+            # nothing downstream (Fixer, benchmark) mistakes it for a verified diagnosis.
+            diagnosis = diagnosis.model_copy(
+                update={
+                    "confidence": min(diagnosis.confidence, 0.3),
+                    "evidence": [*diagnosis.evidence, f"UNVERIFIED: {problem}"],
+                }
+            )
+        node.set(output=diagnosis.model_dump_json())
+        return {"status": "diagnosed", "diagnosis": diagnosis}
     except InvalidModelOutputError as exc:
         node.set(output=str(exc), error=True)
         return {

@@ -77,11 +77,13 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 7 (Tue 8 Dec 2026):** root-cause ranker (`make rca-eval`, results in `docs/results/rca.md`): graph from trace-correlated logs + personalised PageRank + change correlation; top-1 LOEO 0.90 (0.75 with decoy deploys) vs 0.82 raw max-anomaly vs 0.33 chance; serving API `make serve-ml` (`/detect`, `/rank`). Lessons: the graph hurts caller-side load faults; evaluate change correlation with decoys; top-3 of 3 services is meaningless; mlflow+torch import takes ~45 s.
 
+**Done — Day 8 (Wed 9 Dec 2026):** LangGraph agents: Triage + Investigator with typed state, 7 read-only Pydantic tools, trace events (+ optional Langfuse), `make agent TYPE=<failure> [NOML=1]` scores a live fault against ground truth; gateway got per-task params, 429 wait-and-retry, empty-reply fallback. Live: correct service + change ref on bad_config, buggy_commit, memory_leak (7 single runs; not an accuracy rate). Guards: no answer before probing, no missing citations, must read a change before blaming it, no "unknown" before 3 probes. Lessons: gpt-oss emits empty replies when a prompt talks about "tools"; free-tier limits (Groq 8k tokens/min, Gemini 503s) dominate latency; keep WSL memory in check (`autoMemoryReclaim`, no Grafana for agent runs).
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 8 — Agents I (not started)
+**Current day:** Day 9 — Agents II (Fixer, Reviewer, PR on `shoplite`; not started)
 
-**Blockers:** none
+**Blockers:** Day 9 needs a GitHub fine-grained token (Contents + Pull requests write on `shoplite`) in `.env` as `GITHUB_TOKEN`. Langfuse keys are optional (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`); tracing is only tested with a fake client until then.
 
 (Update this section at the end of every day.)
 
