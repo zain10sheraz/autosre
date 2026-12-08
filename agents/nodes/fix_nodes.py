@@ -16,13 +16,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from agents.fix.guardrails import CODE_KINDS, check, decide
+from agents.fix.guardrails import CODE_KINDS, Verdict, check, decide
 from agents.fix.publish import PublishError
 from agents.fix.workspace import Workspace, WorkspaceError, safe_name
 from agents.llm import InvalidModelOutputError, ask_json
 from agents.nodes.nodes import AgentDeps
 from agents.state import (
     Diagnosis,
+    Finding,
     FixEdit,
     FixPlan,
     FixResult,
@@ -207,7 +208,8 @@ def review(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
     usage = state.usage.model_copy()
     kind = f.plan.kind
     with rec.span("node", f"review#{f.attempt}", f.plan.description) as node:
-        findings = []
+        findings: list[Finding] = []
+        verdict: Verdict
         if f.error:
             verdict, reasons = ("revise" if kind == "code_patch" else "escalate"), [f.error]
         else:
