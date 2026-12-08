@@ -20,10 +20,14 @@ tasks:
       - gemini/gemini-flash-latest
 
   # Reasoning-heavy, long context: root-cause analysis, patch writing
+  # Investigator: Groq first. It answers in ~2-5 s, while gemini-flash-latest was measured hanging
+  # to the 60 s timeout or returning 503 "high demand" on the free tier (8 Dec 2026), and every
+  # agent step pays that wait. Gemini stays as the last resort.
   investigator:
     models:
-      - gemini/gemini-flash-latest
       - groq/openai/gpt-oss-120b
+      - groq/openai/gpt-oss-20b
+      - gemini/gemini-flash-latest
   fixer:
     models:
       - gemini/gemini-flash-latest

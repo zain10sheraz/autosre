@@ -77,6 +77,35 @@ def test_raises_when_every_model_fails() -> None:
         make_gateway(fake).complete("triage", MESSAGES)
 
 
+def test_empty_reply_falls_back_and_is_not_cached() -> None:
+    calls: list[str] = []
+
+    def completion(model: str, **_: Any) -> Any:
+        calls.append(model)
+        return fake_response("" if model == "groq/fast-model" else "real answer")
+
+    gw = LLMGateway(
+        config=CONFIG,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=completion,
+    )
+    result = gw.complete("triage", MESSAGES)
+    assert result.model == "gemini/backup-model"
+    assert result.content == "real answer"
+    assert gw.complete("triage", MESSAGES).cached  # the good answer is cached, not the empty one
+    assert calls == ["groq/fast-model", "gemini/backup-model"]
+
+
+def test_all_empty_replies_raise() -> None:
+    gw = LLMGateway(
+        config=CONFIG,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=lambda model, **_: fake_response("  "),
+    )
+    with pytest.raises(AllModelsFailedError, match="empty reply"):
+        gw.complete("triage", MESSAGES)
+
+
 def test_unknown_task_is_rejected() -> None:
     with pytest.raises(KeyError):
         make_gateway(FakeCompletion(set())).complete("nope", MESSAGES)

@@ -125,11 +125,20 @@ class LLMGateway:
                     log.warning("LLM call failed task=%s model=%s error=%s", task, model, exc)
                     continue
 
+                content = response.choices[0].message.content or ""
+                if not content.strip():
+                    # Thinking models can burn the whole budget on reasoning, and gpt-oss on Groq
+                    # returns nothing when it tries a native tool call. An empty reply is a failed
+                    # attempt: never return it, never cache it, try the next model.
+                    last_error = RuntimeError("empty reply")
+                    log.warning("LLM empty reply task=%s model=%s", task, model)
+                    continue
+
                 usage = getattr(response, "usage", None)
                 result = LLMResult(
                     task=task,
                     model=model,
-                    content=response.choices[0].message.content or "",
+                    content=content,
                     cached=False,
                     latency_ms=int((time.perf_counter() - start) * 1000),
                     prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,

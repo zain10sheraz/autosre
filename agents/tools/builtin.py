@@ -94,6 +94,10 @@ def _fmt(x: float) -> str:
     return "n/a" if math.isnan(x) else f"{x:.4g}"
 
 
+def _mean(xs: list[float]) -> float:
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
 def _check_service(service: str | None, allowed: list[str]) -> None:
     if service is not None and service not in allowed:
         raise ValueError(f"unknown service {service!r}; choose from {allowed}")
@@ -125,11 +129,10 @@ def query_metrics(ctx: ToolContext, a: QueryMetricsArgs) -> str:
             )
             or "all"
         )
-        mean = lambda xs: sum(xs) / len(xs) if xs else float("nan")  # noqa: E731
         lines.append(
             f"  {who}: now={_fmt(recent[-1] if recent else float('nan'))} "
-            f"mean={_fmt(mean(recent))} max={_fmt(max(recent, default=float('nan')))} | "
-            f"before: mean={_fmt(mean(prior))} max={_fmt(max(prior, default=float('nan')))}"
+            f"mean={_fmt(_mean(recent))} max={_fmt(max(recent, default=float('nan')))} | "
+            f"before: mean={_fmt(_mean(prior))} max={_fmt(max(prior, default=float('nan')))}"
         )
     return "\n".join(lines)
 

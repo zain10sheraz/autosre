@@ -261,6 +261,37 @@ def test_budget_exhaustion_forces_a_final_answer(tmp_path: Path) -> None:
     assert "budget is spent" in llm.calls[-1]["messages"][-1]["content"]
 
 
+def test_final_answer_before_any_probe_is_rejected(tmp_path: Path) -> None:
+    # The model answers without looking (it cannot have evidence): refuse, and make it probe.
+    llm = ScriptedLLM([TRIAGE, FINAL, tool_step("get_recent_deploys", minutes=30), FINAL])
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=4))
+    assert state.status == "diagnosed" and state.diagnosis is not None
+    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys"]
+    assert state.steps == 2  # the refused answer cost a step
+    assert "not requested any probe" in llm.calls[2]["messages"][-1]["content"]
+    assert any(e.error and "rejected final answer" in e.output for e in state.trace)
+
+
+def test_final_answer_citing_a_missing_result_is_rejected(tmp_path: Path) -> None:
+    invented = FINAL.replace("[t1]", "[t9]")
+    llm = ScriptedLLM([TRIAGE, tool_step("get_recent_deploys", minutes=30), invented, FINAL])
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=4))
+    assert state.status == "diagnosed" and state.diagnosis is not None
+    assert (
+        "t9" in llm.calls[3]["messages"][-1]["content"]
+        and "never received" in (llm.calls[3]["messages"][-1]["content"])
+    )
+    assert "[t1]" in state.diagnosis.evidence[0]
+
+
+def test_probe_name_written_in_the_action_field_is_forgiven(tmp_path: Path) -> None:
+    sloppy = json.dumps({"action": "get_recent_deploys", "args": {"minutes": 30}})
+    llm = ScriptedLLM([TRIAGE, sloppy, FINAL])
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path)))
+    assert [c.tool for c in state.tool_calls] == ["get_recent_deploys"]
+    assert state.status == "diagnosed" and state.usage.llm_calls == 3  # no retry was needed
+
+
 def test_unparseable_model_ends_inconclusive_not_crashed(tmp_path: Path) -> None:
     llm = ScriptedLLM([TRIAGE] + ["garbage"] * 12)
     state = run_incident(ALERT, make_deps(llm, make_context(tmp_path)))
