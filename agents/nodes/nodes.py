@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 from agents.config import AgentsConfig
 from agents.fix.env import FixEnv
 from agents.llm import Completer, InvalidModelOutputError, ask_json
+from agents.memory.store import PastIncidents
 from agents.state import Diagnosis, IncidentState, Severity, ToolCall, TriageResult, Usage
 from agents.tools.base import ToolRegistry
 from agents.tracing import Recorder, Span, Tracer
@@ -28,6 +29,7 @@ class AgentDeps:
     cfg: AgentsConfig
     tracer: Tracer
     fix_env: FixEnv | None = None  # None: the graph stops after the diagnosis (Day 8 behaviour)
+    memory: PastIncidents | None = None  # None: no incident memory
 
 
 class TriageOut(BaseModel):
@@ -128,6 +130,26 @@ def _alert_text(state: IncidentState) -> str:
 # ------------------------------------------------------------------------------------- triage
 
 
+def past_incident_hint(state: IncidentState, t: TriageResult, deps: AgentDeps) -> str | None:
+    """Similar verified past incidents, as a hint. The query includes the triage hypothesis:
+    alerts alone look alike across incident kinds (measured), the hypothesis tells them apart."""
+    if deps.memory is None or not deps.cfg.memory.enabled:
+        return None
+    query = f"{_alert_text(state)}\n{t.hypothesis}\n{t.ml_hint or ''}"
+    hits = deps.memory.hits(query, deps.cfg.memory.top_k_past_incidents)
+    if not hits:
+        return None
+    lines = [
+        f"- similarity {h.similarity:.2f}: {h.record.service}: {h.record.root_cause} "
+        f"Mechanism: {h.record.mechanism} Fix: {h.record.fix_class}, {h.record.resolution}"
+        for h in hits
+    ]
+    return (
+        "Similar past incidents (fixes that were tested and approved; a hint, not proof: "
+        "check that the cause really applies here before reusing it):\n" + "\n".join(lines)
+    )
+
+
 def triage(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
     rec = Recorder(deps.tracer)
     usage = state.usage.model_copy()
@@ -165,10 +187,12 @@ def triage(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
                 "trace": [*state.trace, *rec.events],
             }
         triage_result = TriageResult(**out.model_dump(), ml_hint=hint)
+        memory_hint = past_incident_hint(state, triage_result, deps)
         node.set(output=triage_result.model_dump_json())
     return {
         "status": "triaged",
         "triage": triage_result,
+        "memory_hint": memory_hint,
         "usage": usage,
         "trace": [*state.trace, *rec.events],
     }
@@ -197,6 +221,8 @@ def _opening_message(state: IncidentState) -> str:
         )
         if t.ml_hint:
             parts.append(f"ML root-cause ranker (hint, verify it):\n{t.ml_hint}")
+    if state.memory_hint:
+        parts.append(state.memory_hint)
     parts.append("Investigate and diagnose.")
     return "\n\n".join(parts)
 

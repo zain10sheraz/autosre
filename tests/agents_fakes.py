@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.config import load_config
+from agents.memory.store import PastIncidents
 from agents.nodes.nodes import AgentDeps
 from agents.tools.backends import ConfigFile, DeployLog, GitRepo
 from agents.tools.builtin import NullMemory, ToolContext, build_registry
@@ -77,6 +78,7 @@ def make_context(
     deploys: list[str] | None = None,
     env: str = "",
     repo_path: Path | None = None,
+    memory: PastIncidents | None = None,
 ) -> ToolContext:
     cfg = load_config()
     log = tmp_path / "deploys.jsonl"
@@ -90,14 +92,18 @@ def make_context(
         repo=GitRepo(repo_path or tmp_path),
         config_file=ConfigFile(conf),
         ranker=None,
-        memory=NullMemory(),
+        memory=memory or NullMemory(),
         as_of=AS_OF,
         cfg=cfg.tools,
     )
 
 
 def make_deps(
-    llm: ScriptedLLM, ctx: ToolContext, max_steps: int = 3, fix_env: Any | None = None
+    llm: ScriptedLLM,
+    ctx: ToolContext,
+    max_steps: int = 3,
+    fix_env: Any | None = None,
+    memory: PastIncidents | None = None,
 ) -> AgentDeps:
     cfg = load_config()
     cfg.graph.max_investigation_steps = max_steps
@@ -107,6 +113,7 @@ def make_deps(
         cfg=cfg,
         tracer=NoopTracer(),
         fix_env=fix_env,
+        memory=memory,
     )
 
 

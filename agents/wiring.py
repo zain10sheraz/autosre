@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 
 from agents.config import AgentsConfig, load_config
@@ -10,6 +11,8 @@ from agents.fix.env import FixEnv
 from agents.fix.publish import Publisher
 from agents.fix.sandbox import Sandbox
 from agents.graph import run_incident
+from agents.memory.embed import HashingEmbedder
+from agents.memory.store import InMemoryStore, PastIncidents, PgVectorStore
 from agents.nodes.nodes import AgentDeps
 from agents.state import Alert, IncidentState
 from agents.tools.backends import ConfigFile, DeployLog, GitRepo, RankBackend
@@ -49,14 +52,39 @@ def build_fix_env(cfg: AgentsConfig) -> FixEnv:
     )
 
 
+def build_memory(cfg: AgentsConfig) -> PastIncidents | None:
+    """pgvector on the compose Postgres; an in-process store (lost at exit) if it is unreachable."""
+    m = cfg.memory
+    if not m.enabled:
+        return None
+    embedder = HashingEmbedder(m.embedding_dim)
+    dsn = "postgresql://{u}:{p}@{h}:{port}/{d}".format(
+        u=os.environ.get("POSTGRES_USER", "autosre"),
+        p=os.environ.get("POSTGRES_PASSWORD", "autosre"),
+        h=os.environ.get("POSTGRES_HOST", "localhost"),
+        port=os.environ.get("POSTGRES_PORT", "5432"),
+        d=os.environ.get("POSTGRES_DB", "autosre"),
+    )
+    try:
+        return PastIncidents(PgVectorStore(dsn, embedder, m.table), m.min_similarity)
+    except Exception as exc:
+        log.warning(
+            "pgvector unavailable (%s); incident memory is in-process only", type(exc).__name__
+        )
+        return PastIncidents(InMemoryStore(embedder), m.min_similarity)
+
+
 def build_runtime(
     cfg: AgentsConfig | None = None,
     *,
     use_ml: bool | None = None,
     tracer: Tracer | None = None,
     with_fixer: bool = True,
+    use_memory: bool | None = None,
 ) -> Runtime:
     cfg = cfg or load_config()
+    if use_memory is not None:
+        cfg.memory.enabled = use_memory
     if use_ml is not None:
         cfg.graph.use_ml_tools = use_ml
     t = cfg.tools
@@ -68,6 +96,7 @@ def build_runtime(
         else:
             log.warning("no ranker at %s (run `make rca-eval`); continuing LLM-only", model_path)
             cfg.graph.use_ml_tools = False
+    memory = build_memory(cfg)
     ctx = ToolContext(
         prom=PromClient(t.prometheus_url),
         loki=LokiClient(t.loki_url),
@@ -75,7 +104,7 @@ def build_runtime(
         repo=GitRepo(t.resolve(t.shoplite_repo)),
         config_file=ConfigFile(t.resolve(t.config_file)),
         ranker=ranker,
-        memory=NullMemory(),
+        memory=memory or NullMemory(),
         as_of=0.0,
         cfg=t,
     )
@@ -85,5 +114,6 @@ def build_runtime(
         cfg=cfg,
         tracer=tracer or tracer_from_env(),
         fix_env=build_fix_env(cfg) if with_fixer else None,
+        memory=memory,
     )
     return Runtime(deps, ctx)

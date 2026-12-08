@@ -163,6 +163,8 @@ class IncidentState(BaseModel):
     fix: FixResult | None = None
     fix_attempts: int = 0
     review: Review | None = None
+    memory_hint: str | None = None  # similar past incidents shown to the Investigator
+    remembered: bool = False  # this incident was stored in memory at the end of the run
     review_feedback: list[str] = Field(default_factory=list)  # what the next attempt must address
     pr: PullRequest | None = None
     usage: Usage = Field(default_factory=Usage)

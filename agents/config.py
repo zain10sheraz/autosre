@@ -37,8 +37,11 @@ class GuardrailCfg(_Strict):
 
 
 class MemoryCfg(_Strict):
+    enabled: bool
+    table: str
+    embedding_dim: int = Field(ge=16)
     top_k_past_incidents: int = Field(ge=1)
-    min_similarity: float = Field(ge=0, le=1)
+    min_similarity: float = Field(ge=-1, le=1)
 
 
 class ToolsCfg(_Strict):

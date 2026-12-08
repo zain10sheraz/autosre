@@ -96,11 +96,18 @@ def main() -> None:
     parser.add_argument(
         "--no-fix", action="store_true", help="diagnose only: skip Fixer/Reviewer/PR"
     )
+    parser.add_argument(
+        "--no-memory", action="store_true", help="no incident memory (no lookup, nothing stored)"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     load_dotenv(ROOT / ".env")
 
-    runtime = build_runtime(use_ml=False if args.no_ml else None, with_fixer=not args.no_fix)
+    runtime = build_runtime(
+        use_ml=False if args.no_ml else None,
+        with_fixer=not args.no_fix,
+        use_memory=False if args.no_memory else None,
+    )
     prom = runtime.ctx.prom
     if not args.chaos:
         print(render(runtime.investigate(make_alert(prom, time.time() - 5))))

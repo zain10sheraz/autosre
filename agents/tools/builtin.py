@@ -22,7 +22,7 @@ class IncidentMemory(Protocol):
 
 
 class NullMemory:
-    """Placeholder until incident memory exists (Day 10): finds nothing."""
+    """No incident memory (disabled or no database): finds nothing."""
 
     def search(self, query: str, top_k: int) -> list[dict[str, Any]]:
         return []
