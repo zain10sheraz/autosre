@@ -13,7 +13,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from agents.nodes.fix_nodes import fix, fixable, open_pr, review, route_after_review
+from agents.nodes.fix_nodes import fix, fixable, open_pr, remember, review, route_after_review
 from agents.nodes.nodes import AgentDeps, conclude, investigate_step, triage
 from agents.state import Alert, IncidentState
 
@@ -38,6 +38,7 @@ def build_graph(deps: AgentDeps) -> Any:
     graph.add_node("fix", lambda s: fix(s, deps))
     graph.add_node("review", lambda s: review(s, deps))
     graph.add_node("open_pr", lambda s: open_pr(s, deps))
+    graph.add_node("remember", lambda s: remember(s, deps))
     graph.add_edge(START, "triage")
     graph.add_edge("triage", "investigate")
     graph.add_conditional_edges(
@@ -56,7 +57,8 @@ def build_graph(deps: AgentDeps) -> Any:
         lambda s: route_after_review(s, deps),
         {"fix": "fix", "open_pr": "open_pr", "done": END},
     )
-    graph.add_edge("open_pr", END)
+    graph.add_edge("open_pr", "remember")
+    graph.add_edge("remember", END)
     return graph.compile()
 
 

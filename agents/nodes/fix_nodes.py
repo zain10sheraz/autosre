@@ -20,6 +20,7 @@ from agents.fix.guardrails import CODE_KINDS, Verdict, check, decide
 from agents.fix.publish import PublishError
 from agents.fix.workspace import Workspace, WorkspaceError, safe_name
 from agents.llm import InvalidModelOutputError, ask_json
+from agents.memory.store import IncidentRecord
 from agents.nodes.nodes import AgentDeps
 from agents.state import (
     Diagnosis,
@@ -325,6 +326,35 @@ def open_pr(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------- routing
+
+
+def remember(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
+    """Store the incident in memory, but only when the fix was tested and approved."""
+    f, d = state.fix, state.diagnosis
+    if (
+        deps.memory is None
+        or not deps.cfg.memory.enabled
+        or f is None
+        or d is None
+        or state.status not in ("fix_ready", "pr_opened")
+        or not (f.tests and f.tests.ran and f.tests.passed)
+    ):
+        return {"remembered": False}
+    rec = Recorder(deps.tracer)
+    with rec.span("node", "remember", state.alert.id) as node:
+        ok = deps.memory.remember(
+            IncidentRecord(
+                incident_id=state.alert.id,
+                service=d.root_cause_service,
+                fix_class=d.fix_class,
+                symptoms=f"{state.alert.title}. {state.alert.description}".strip(),
+                root_cause=d.summary,
+                mechanism=d.mechanism,
+                resolution=f.plan.description,
+            )
+        )
+        node.set(output="stored" if ok else "not stored", error=not ok)
+    return {"remembered": ok, "trace": [*state.trace, *rec.events]}
 
 
 def route_after_review(state: IncidentState, deps: AgentDeps) -> str:

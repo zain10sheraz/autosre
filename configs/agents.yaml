@@ -50,9 +50,15 @@ guardrails:
     - "rm -rf"
     - "kubectl delete namespace"
 
+# Incident memory (pgvector). Only incidents whose fix was tested and approved are stored.
 memory:
+  enabled: true
+  table: incident_memory
+  embedding_dim: 256
   top_k_past_incidents: 3
-  min_similarity: 0.75
+  # Chosen from the measured similarity of 3 incident types with the hashing embedder:
+  # same kind 0.50-0.62, different kind 0.00-0.31 (see docs/learning/day10.md). Few samples.
+  min_similarity: 0.4
 
 # Read-only tools the Investigator can call. Every tool output is truncated and secrets are redacted.
 tools:

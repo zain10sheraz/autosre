@@ -79,8 +79,8 @@ rca-eval: ## Tune + evaluate the root-cause ranker, write docs/results/rca.md an
 serve-ml: ## Serve /detect and /rank on :8100 (needs make detect-train and make rca-eval)
 	uv run uvicorn ml.serve.app:app --port 8100
 
-agent: ## Inject a fault (TYPE=bad_config|buggy_commit|memory_leak|...), investigate, revert, score. NOML=1 for LLM-only
-	uv run python -m agents.run --chaos $(TYPE) $(if $(NOML),--no-ml,)
+agent: ## Inject a fault (TYPE=bad_config|buggy_commit|memory_leak|...), investigate, revert, score. NOML=1 for LLM-only, NOMEM=1 without incident memory
+	uv run python -m agents.run --chaos $(TYPE) $(if $(NOML),--no-ml,) $(if $(NOMEM),--no-memory,)
 
 detect-train: ## Train + evaluate the 3 detectors, log to MLflow, write docs/results/detection.md
 	uv run python -m ml.detection.train
