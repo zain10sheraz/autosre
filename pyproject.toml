@@ -20,6 +20,12 @@ ml = ["scikit-learn>=1.5", "torch>=2.4", "drain3>=0.9", "networkx>=3.3", "mlflow
 agents = ["langgraph>=0.2", "langfuse>=2.50", "pgvector>=0.3", "pygithub>=2.4"]
 
 [dependency-groups]
+ml = [
+    "drain3>=0.9",
+    "mlflow>=2.16",
+    "scikit-learn>=1.5",
+    "torch>=2.4",
+]
 dev = [
     "pytest>=8.0",
     "fakeredis>=2.23",
@@ -76,3 +82,15 @@ ignore_missing_imports = true
 testpaths = ["tests", "victim-app/tests"]
 pythonpath = ["victim-app/common"]
 addopts = "-q"
+
+# CPU-only torch: the default Linux wheel drags in ~2.5 GB of CUDA libraries we never use.
+[tool.uv]
+default-groups = ["dev", "ml"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

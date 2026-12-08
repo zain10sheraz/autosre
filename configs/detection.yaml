@@ -1,0 +1,34 @@
+# Detection models (python -m ml.detection.train). See docs/learning/day6.md.
+data_dir: data/processed
+seed: 42
+
+# The alert threshold maximises recall - false-positive rate on OUT-OF-FOLD scores of the training episodes
+# (GroupKFold by episode: fit on the other episodes' healthy windows, score the held-out
+# episodes incl. their faulty windows). The test split is never used to pick it.
+threshold:
+  folds: 5
+
+isolation_forest:
+  n_estimators: 300
+  max_samples: auto
+
+lstm_autoencoder:
+  hidden: 32
+  latent: 8
+  epochs: 150
+  batch_size: 32
+  lr: 0.005
+  weight_decay: 0.00001
+  clip_z: 10.0          # z-scores are clipped so one exploding series cannot dominate the loss
+  top_k_series: 5       # score = mean of the k worst per-series reconstruction errors
+  torch_threads: 2
+
+log_patterns:
+  sim_th: 0.5           # Drain3 similarity threshold
+  depth: 4
+  min_count: 2          # a template must appear this often in healthy logs to count as known
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment: autosre-detection
+  registered_model: autosre-detector

@@ -73,9 +73,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 5 (Tue 8 Dec 2026):** labelled dataset: 21 episodes, `dvc repro` rebuilds 494 windows (377 usable, ~63 independent), sequences and labelled logs; `python -m ml.dataset validate` 18/18. Lessons: split by episode not window; validate labels against metrics; `data/raw` has no DVC remote yet.
 
+**Done — Day 6 (Tue 8 Dec 2026):** detection ML: Isolation Forest, LSTM autoencoder, Drain3 log-pattern detector; MLflow tracking and registry (`make detect-train`, `sqlite:///mlflow.db`); results in `docs/results/detection.md` (best: LSTM AE, AUROC 0.935, F1 0.77). Lessons: remove episode-identifying level series (uptime, rss) before modelling; calibrate thresholds out-of-fold by episode and never on F1 with an imbalanced pool; slow_query is undetected by all three.
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 6 — Detection ML (not started)
+**Current day:** Day 7 — RCA ML (not started)
 
 **Blockers:** none
 
