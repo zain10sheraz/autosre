@@ -15,6 +15,7 @@ from agents.state import Alert, Usage
 from agents.tools.base import ToolRegistry, ToolSpec, redact
 from agents.tools.builtin import build_registry
 from agents.tracing import LangfuseTracer, NoopTracer, Recorder
+from gateway import AllModelsFailedError, LLMResult
 from ml.dataset.sources import LogLine, Series
 from tests.agents_fakes import (
     AS_OF,
@@ -297,6 +298,19 @@ def test_unparseable_model_ends_inconclusive_not_crashed(tmp_path: Path) -> None
     state = run_incident(ALERT, make_deps(llm, make_context(tmp_path)))
     assert state.status == "inconclusive" and state.error
     assert state.diagnosis is not None and state.diagnosis.root_cause_service == "unknown"
+
+
+def test_llm_outage_ends_inconclusive_instead_of_crashing(tmp_path: Path) -> None:
+    class Down:
+        def complete(self, task: str, messages: list[dict[str, Any]], **kw: Any) -> LLMResult:
+            raise AllModelsFailedError("every model is rate limited")
+
+    deps = make_deps(ScriptedLLM([]), make_context(tmp_path))
+    deps.gateway = Down()
+    state = run_incident(ALERT, deps)
+    assert state.status == "inconclusive"
+    assert state.error is not None and "no model available" in state.error
+    assert state.triage is not None and state.triage.hypothesis == "triage failed"
 
 
 def test_duplicate_tool_calls_are_not_re_executed(tmp_path: Path) -> None:

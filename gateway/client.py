@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from typing import Any
@@ -45,6 +46,9 @@ def _default_completion() -> CompletionFn:
     import litellm
 
     litellm.suppress_debug_info = True
+    # A task-level param such as reasoning_effort may not exist for every provider in a
+    # fallback chain; drop it for that provider instead of failing the call.
+    litellm.drop_params = True
     completion: CompletionFn = litellm.completion
     return completion
 
@@ -73,12 +77,28 @@ def _redis_from_env() -> Any | None:
         return None
 
 
+RETRY_HINT = re.compile(r"try again in (?:(\d+)m)?\s*(\d+(?:\.\d+)?)s", re.IGNORECASE)
+
+
+def retry_after_seconds(exc: Exception) -> float | None:
+    """Seconds a provider says to wait ("Please try again in 21.495s"), if this is a rate limit."""
+    text = str(exc)
+    is_rate_limit = "ratelimit" in type(exc).__name__.lower() or "429" in text
+    if not is_rate_limit:
+        return None
+    match = RETRY_HINT.search(text)
+    if match is None:
+        return None
+    return int(match.group(1) or 0) * 60 + float(match.group(2))
+
+
 class LLMGateway:
     def __init__(
         self,
         config: LLMConfig | None = None,
         cache: ResponseCache | None = None,
         completion_fn: CompletionFn | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self.config = config or load_config()
         if cache is None:
@@ -87,6 +107,7 @@ class LLMGateway:
             cache = ResponseCache(_redis_from_env(), ttl_seconds=ttl, enabled=enabled)
         self.cache = cache
         self._completion = completion_fn or _default_completion()
+        self._sleep = sleep_fn
 
     def complete(
         self,
@@ -97,9 +118,11 @@ class LLMGateway:
         **overrides: Any,
     ) -> LLMResult:
         d = self.config.defaults
+        models = self.config.models_for(task)  # raises KeyError for an unknown task
         params: dict[str, Any] = {
             "temperature": d.temperature,
             "max_tokens": d.max_tokens,
+            **self.config.params_for(task),
             **overrides,
         }
         key = cache_key(task, messages, params)
@@ -109,53 +132,70 @@ class LLMGateway:
 
         attempts: list[str] = []
         last_error: Exception | None = None
-        for model in self.config.models_for(task):
-            for _ in range(d.max_retries_per_model):
-                attempts.append(model)
-                start = time.perf_counter()
-                try:
-                    response = self._completion(
+        for sweep in range(1 + d.rate_limit_retry_passes):
+            rate_limit_waits: list[float] = []
+            for model in models:
+                for _ in range(d.max_retries_per_model):
+                    attempts.append(model)
+                    start = time.perf_counter()
+                    try:
+                        response = self._completion(
+                            model=model,
+                            messages=messages,
+                            timeout=d.timeout_seconds,
+                            **params,
+                        )
+                    except Exception as exc:  # rate limit, auth, timeout, provider outage
+                        last_error = exc
+                        log.warning("LLM call failed task=%s model=%s error=%s", task, model, exc)
+                        if (wait := retry_after_seconds(exc)) is not None:
+                            rate_limit_waits.append(wait)
+                        continue
+
+                    content = response.choices[0].message.content or ""
+                    if not content.strip():
+                        # Thinking models can burn the whole budget on reasoning, and gpt-oss on
+                        # Groq returns nothing when it tries a native tool call. An empty reply is
+                        # a failed attempt: never return it, never cache it, try the next model.
+                        last_error = RuntimeError("empty reply")
+                        log.warning("LLM empty reply task=%s model=%s", task, model)
+                        continue
+
+                    usage = getattr(response, "usage", None)
+                    result = LLMResult(
+                        task=task,
                         model=model,
-                        messages=messages,
-                        timeout=d.timeout_seconds,
-                        **params,
+                        content=content,
+                        cached=False,
+                        latency_ms=int((time.perf_counter() - start) * 1000),
+                        prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+                        completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
+                        cost_usd=_estimate_cost(response),
+                        attempts=attempts,
                     )
-                except Exception as exc:  # rate limit, auth, timeout, provider outage
-                    last_error = exc
-                    log.warning("LLM call failed task=%s model=%s error=%s", task, model, exc)
-                    continue
+                    log.info(
+                        "LLM ok task=%s model=%s latency_ms=%d tokens=%d",
+                        task,
+                        model,
+                        result.latency_ms,
+                        result.prompt_tokens + result.completion_tokens,
+                    )
+                    if use_cache:
+                        self.cache.set(key, result.model_dump(exclude={"cached", "latency_ms"}))
+                    return result
 
-                content = response.choices[0].message.content or ""
-                if not content.strip():
-                    # Thinking models can burn the whole budget on reasoning, and gpt-oss on Groq
-                    # returns nothing when it tries a native tool call. An empty reply is a failed
-                    # attempt: never return it, never cache it, try the next model.
-                    last_error = RuntimeError("empty reply")
-                    log.warning("LLM empty reply task=%s model=%s", task, model)
-                    continue
-
-                usage = getattr(response, "usage", None)
-                result = LLMResult(
-                    task=task,
-                    model=model,
-                    content=content,
-                    cached=False,
-                    latency_ms=int((time.perf_counter() - start) * 1000),
-                    prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
-                    completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
-                    cost_usd=_estimate_cost(response),
-                    attempts=attempts,
-                )
-                log.info(
-                    "LLM ok task=%s model=%s latency_ms=%d tokens=%d",
-                    task,
-                    model,
-                    result.latency_ms,
-                    result.prompt_tokens + result.completion_tokens,
-                )
-                if use_cache:
-                    self.cache.set(key, result.model_dump(exclude={"cached", "latency_ms"}))
-                return result
+            # Every model failed this sweep. If the best-placed model only needs a short pause
+            # (free tiers limit tokens per minute), wait for it and sweep once more.
+            last_sweep = sweep == d.rate_limit_retry_passes
+            if (
+                last_sweep
+                or not rate_limit_waits
+                or min(rate_limit_waits) > (d.max_rate_limit_wait_seconds)
+            ):
+                break
+            pause = min(rate_limit_waits) + 0.5
+            log.warning("LLM rate limited on task=%s: waiting %.1fs, then retrying", task, pause)
+            self._sleep(pause)
 
         raise AllModelsFailedError(
             f"All models failed for task '{task}' (tried {attempts}). Last error: {last_error}"

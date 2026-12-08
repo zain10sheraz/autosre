@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from agents.state import Usage
 from agents.tracing import Recorder
-from gateway import LLMResult
+from gateway import AllModelsFailedError, LLMResult
 
 
 class Completer(Protocol):
@@ -52,7 +52,11 @@ def ask_json[T: BaseModel](
     last_error = ""
     for attempt in range(retries + 1):
         with recorder.span("llm", f"{task}#{attempt + 1}", convo[-1]["content"]) as span:
-            result = gateway.complete(task, convo, max_tokens=max_tokens)
+            try:
+                result = gateway.complete(task, convo, max_tokens=max_tokens)
+            except AllModelsFailedError as exc:
+                # An LLM outage is not a crash: the node degrades to "inconclusive".
+                raise InvalidModelOutputError(f"{task}: no model available: {exc}"[:600]) from exc
             span.set(
                 output=result.content,
                 model=result.model,
