@@ -11,10 +11,21 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from ml.dataset.windows import STATS, window_stats
+
 Array = npt.NDArray[np.float64]
 
 TRANSITION = "transition"
-META_COLS = ["window_id", "episode_id", "split", "t_start", "t_end", "label", "is_anomaly"]
+META_COLS = [
+    "window_id",
+    "episode_id",
+    "split",
+    "t_start",
+    "t_end",
+    "label",
+    "is_anomaly",
+    "root_service",
+]
 
 
 @dataclass(frozen=True)
@@ -86,14 +97,22 @@ def stationarize(
     return out
 
 
+def summary_features(observed: Array, step_seconds: int) -> Array:
+    """Per-window statistics (mean/std/min/max/last/slope/nan_frac per series), flattened.
+
+    `observed` is (windows, steps, series) with NaN where a sample is missing. Shared by training
+    and by the serving API so both compute features identically.
+    """
+    stats = window_stats(observed, step_seconds)
+    return np.stack([stats[stat] for stat in STATS], axis=2).reshape(len(observed), -1)
+
+
 def load_windows(data_dir: Path, step_seconds: int) -> WindowData:
     """All usable windows (transition windows are excluded: they are neither healthy nor faulty).
 
     Sequences are made stationary (see `stationarize`) and the Isolation Forest's summary
     statistics are recomputed from them, so both model families see the same signal.
     """
-    from ml.dataset.windows import STATS, window_stats
-
     frame = pd.read_parquet(data_dir / "windows.parquet")
     seqs = np.load(data_dir / "sequences.npy")
     mask = np.load(data_dir / "sequence_mask.npy")
@@ -107,9 +126,8 @@ def load_windows(data_dir: Path, step_seconds: int) -> WindowData:
     series = [s for s, c in zip(all_series, cols, strict=True) if c]
     seq = stationarize(seqs[keep][:, :, cols].astype(np.float32), series, step_seconds)
     observed = np.where(mask[keep][:, :, cols], seq, np.nan).astype(np.float64)
-    stats = window_stats(observed, step_seconds)
+    features = summary_features(observed, step_seconds)
     names = [f"{s}__{stat}" for s in series for stat in STATS]
-    features = np.stack([stats[stat] for stat in STATS], axis=2).reshape(len(seq), -1)
     return WindowData(
         meta=frame.loc[keep, META_COLS].reset_index(drop=True),
         features=features,

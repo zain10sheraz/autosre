@@ -1,0 +1,143 @@
+{
+  "results": {
+    "random (chance)": {
+      "test": {
+        "top1": 0.3333333333333333,
+        "top2": 0.6666666666666666,
+        "mrr": 0.611111111111111
+      },
+      "loeo": {
+        "top1": 0.3333333333333333,
+        "top2": 0.6666666666666666,
+        "mrr": 0.611111111111111
+      },
+      "params": null
+    },
+    "max_anomaly (no graph)": {
+      "test": {
+        "top1": 0.7175925925925926,
+        "top2": 0.8935185185185186,
+        "mrr": 0.8410493827160495,
+        "episodes": 6.0
+      },
+      "loeo": {
+        "top1": 0.8227682811016145,
+        "top2": 0.9645061728395061,
+        "mrr": 0.9054685026907249,
+        "episodes": 18.0
+      },
+      "params": {
+        "top_k": 3,
+        "tau": 4.0,
+        "retain": 1.0,
+        "boost": 0.0,
+        "use_graph": false
+      }
+    },
+    "graph propagation": {
+      "test": {
+        "top1": 0.6680911680911681,
+        "top2": 0.7051282051282052,
+        "mrr": 0.784900284900285,
+        "episodes": 6.0
+      },
+      "loeo": {
+        "top1": 0.6970560303893638,
+        "top2": 0.7094017094017094,
+        "mrr": 0.8000949667616335,
+        "episodes": 18.0
+      },
+      "params": {
+        "top_k": 3,
+        "tau": 8.0,
+        "retain": 4.0,
+        "boost": 0.0,
+        "use_graph": true
+      }
+    },
+    "graph + changes": {
+      "test": {
+        "top1": 0.8333333333333334,
+        "top2": 0.875,
+        "mrr": 0.8958333333333334,
+        "episodes": 6.0
+      },
+      "loeo": {
+        "top1": 0.9027777777777778,
+        "top2": 0.9444444444444444,
+        "mrr": 0.9421296296296298,
+        "episodes": 18.0
+      },
+      "params": {
+        "top_k": 1,
+        "tau": 4.0,
+        "retain": 4.0,
+        "boost": 4.0,
+        "use_graph": true
+      }
+    },
+    "graph + changes (decoy deploys)": {
+      "test": {
+        "top1": 0.7247659747659748,
+        "top2": 0.8611111111111112,
+        "mrr": 0.8392348392348392,
+        "episodes": 6.0
+      },
+      "loeo": {
+        "top1": 0.7491351241351242,
+        "top2": 0.9034900284900286,
+        "mrr": 0.8584825668159001,
+        "episodes": 18.0
+      },
+      "params": {
+        "top_k": 1,
+        "tau": 4.0,
+        "retain": 4.0,
+        "boost": 4.0,
+        "use_graph": true
+      }
+    }
+  },
+  "by_type_loeo_top1": {
+    "max_anomaly (no graph)": {
+      "bad_config": 1.0,
+      "buggy_commit": 0.875,
+      "db_pool_exhaustion": 1.0,
+      "dependency_latency": 1.0,
+      "memory_leak": 0.37037037037037035,
+      "slow_query": 0.6944444444444444
+    },
+    "graph propagation": {
+      "bad_config": 1.0,
+      "buggy_commit": 1.0,
+      "db_pool_exhaustion": 0.2564102564102564,
+      "dependency_latency": 1.0,
+      "memory_leak": 0.9259259259259259,
+      "slow_query": 0.0
+    },
+    "graph + changes": {
+      "bad_config": 1.0,
+      "buggy_commit": 1.0,
+      "db_pool_exhaustion": 1.0,
+      "dependency_latency": 1.0,
+      "memory_leak": 1.0,
+      "slow_query": 0.4166666666666667
+    },
+    "graph + changes (decoy deploys)": {
+      "bad_config": 0.9210526315789473,
+      "buggy_commit": 1.0,
+      "db_pool_exhaustion": 0.5897435897435898,
+      "dependency_latency": 0.9024390243902439,
+      "memory_leak": 0.9444444444444444,
+      "slow_query": 0.1388888888888889
+    }
+  },
+  "services": [
+    "inventory",
+    "orders",
+    "payments"
+  ],
+  "windows": 248,
+  "episodes": 18,
+  "test_episodes": 6
+}

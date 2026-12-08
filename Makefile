@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: detect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: rca-eval serve-ml detect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -72,6 +72,12 @@ dataset-plan: ## List the episodes the dataset collector will record
 
 dataset-collect: ## Record labelled episodes into data/raw (~2 h, resumable): make dataset-collect
 	uv run python -m ml.dataset collect $(if $(ONLY),--only $(ONLY))
+
+rca-eval: ## Tune + evaluate the root-cause ranker, write docs/results/rca.md and data/processed/rca_model.json
+	uv run python -m ml.rca.run
+
+serve-ml: ## Serve /detect and /rank on :8100 (needs make detect-train and make rca-eval)
+	uv run uvicorn ml.serve.app:app --port 8100
 
 detect-train: ## Train + evaluate the 3 detectors, log to MLflow, write docs/results/detection.md
 	uv run python -m ml.detection.train

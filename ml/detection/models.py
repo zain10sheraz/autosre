@@ -121,9 +121,16 @@ class LSTMAutoencoderDetector:
     def score(self, data: WindowData) -> npt.NDArray[np.float64]:
         if self.model is None:
             raise RuntimeError("fit() before score()")
-        with torch.no_grad():
-            z = self.model.normalize(torch.from_numpy(data.sequences))
-            per_series = ((self.model(z) - z) ** 2).mean(dim=1)  # (n, series)
-            k = min(self.cfg.top_k_series, per_series.shape[1])
-            worst = per_series.topk(k, dim=1).values.mean(dim=1)
-            return np.asarray(worst.numpy(), dtype=np.float64)
+        return lstm_scores(self.model, data.sequences, self.cfg.top_k_series)
+
+
+def lstm_scores(
+    model: LSTMAutoencoder, sequences: npt.NDArray[np.float32], top_k: int
+) -> npt.NDArray[np.float64]:
+    """Anomaly score per window: mean of the k worst per-series reconstruction errors."""
+    model.eval()
+    with torch.no_grad():
+        z = model.normalize(torch.from_numpy(sequences))
+        per_series = ((model(z) - z) ** 2).mean(dim=1)  # (n, series)
+        worst = per_series.topk(min(top_k, per_series.shape[1]), dim=1).values.mean(dim=1)
+        return np.asarray(worst.numpy(), dtype=np.float64)

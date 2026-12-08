@@ -75,9 +75,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 6 (Tue 8 Dec 2026):** detection ML: Isolation Forest, LSTM autoencoder, Drain3 log-pattern detector; MLflow tracking and registry (`make detect-train`, `sqlite:///mlflow.db`); results in `docs/results/detection.md` (best: LSTM AE, AUROC 0.935, F1 0.77). Lessons: remove episode-identifying level series (uptime, rss) before modelling; calibrate thresholds out-of-fold by episode and never on F1 with an imbalanced pool; slow_query is undetected by all three.
 
+**Done — Day 7 (Tue 8 Dec 2026):** root-cause ranker (`make rca-eval`, results in `docs/results/rca.md`): graph from trace-correlated logs + personalised PageRank + change correlation; top-1 LOEO 0.90 (0.75 with decoy deploys) vs 0.82 raw max-anomaly vs 0.33 chance; serving API `make serve-ml` (`/detect`, `/rank`). Lessons: the graph hurts caller-side load faults; evaluate change correlation with decoys; top-3 of 3 services is meaningless; mlflow+torch import takes ~45 s.
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 7 — RCA ML (not started)
+**Current day:** Day 8 — Agents I (not started)
 
 **Blockers:** none
 
