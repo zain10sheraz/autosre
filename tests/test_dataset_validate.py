@@ -36,3 +36,22 @@ def test_check_episode_ok_and_missing() -> None:
     assert check_episode(cfg, "e1", "buggy_commit", good, META).ok
     quiet = frame("err_ratio|inventory", 0.0, 0.0)
     assert not check_episode(cfg, "e2", "buggy_commit", quiet, META).ok
+
+
+def test_zero_fill_missing_gives_absent_zero_series_a_baseline() -> None:
+    import pandas as pd
+
+    from ml.dataset.validate import zero_fill_missing
+
+    metrics = pd.DataFrame(
+        {
+            "series": ["err_ratio|orders", "p95|orders", "p95|orders", "p95|orders"],
+            "ts": [20.0, 10.0, 20.0, 30.0],
+            "value": [0.5, 1.0, 1.0, 1.0],
+        }
+    )
+    out = zero_fill_missing(metrics, {"err_ratio"})
+    err = out[out["series"] == "err_ratio|orders"].sort_values("ts")
+    assert list(err["ts"]) == [10.0, 20.0, 30.0]
+    assert list(err["value"]) == [0.0, 0.5, 0.0]
+    assert len(out[out["series"] == "p95|orders"]) == 3

@@ -299,3 +299,11 @@ def test_build_is_deterministic(tmp_path: Path, cfg: DatasetConfig) -> None:
     run(raw, tmp_path / "b", cfg)
     for name in ["windows.parquet", "logs.parquet", "sequences.npy", "summary.json"]:
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes(), name
+
+
+def test_parse_log_line_coerces_status_to_string() -> None:
+    from ml.dataset.windows import parse_log_line
+
+    assert parse_log_line('{"msg": "x", "status": 200}')["status"] == "200"
+    assert parse_log_line('{"msg": "x", "status": "confirmed"}')["status"] == "confirmed"
+    assert parse_log_line('{"msg": "x"}')["status"] is None

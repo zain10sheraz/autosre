@@ -33,6 +33,23 @@ class EpisodeCheck:
         return self.expected_hit is not None
 
 
+def zero_fill_missing(metrics: pd.DataFrame, zero_metrics: set[str]) -> pd.DataFrame:
+    """Series of `absent: zero` metrics (e.g. an error ratio) only exist once they are non-zero.
+
+    Give them an explicit 0 at every timestamp they are missing, so a baseline of "no errors"
+    is a real baseline rather than an empty one.
+    """
+    grid = np.sort(metrics["ts"].unique())
+    parts = [metrics]
+    for name, grp in metrics.groupby("series"):
+        if str(name).split("|")[0] not in zero_metrics:
+            continue
+        missing = np.setdiff1d(grid, grp["ts"].to_numpy())
+        if len(missing):
+            parts.append(pd.DataFrame({"series": name, "ts": missing, "value": 0.0}))
+    return pd.concat(parts, ignore_index=True)
+
+
 def shift_z_scores(
     metrics: pd.DataFrame, injected_at: float, reverted_at: float, warmup: float
 ) -> dict[str, float]:
@@ -63,8 +80,12 @@ def check_episode(
     metrics: pd.DataFrame,
     meta: dict[str, float],
 ) -> EpisodeCheck:
+    zero = {m.name for m in cfg.metrics if m.absent == "zero"}
     z = shift_z_scores(
-        metrics, meta["injected_at"], meta["reverted_at"], cfg.validation.warmup_seconds
+        zero_fill_missing(metrics, zero),
+        meta["injected_at"],
+        meta["reverted_at"],
+        cfg.validation.warmup_seconds,
     )
     expected = {s: z[s] for s in cfg.expected_signals.get(failure_type, []) if s in z}
     hit = max(expected, key=lambda s: expected[s], default=None)

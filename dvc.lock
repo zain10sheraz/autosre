@@ -1,0 +1,44 @@
+schema: '2.0'
+stages:
+  windows:
+    cmd: uv run python -m ml.dataset windows
+    deps:
+    - path: configs/dataset.yaml
+      hash: md5
+      md5: 77a48b9f03f28944207c8f4ab7c04c0d
+      size: 4111
+    - path: data/raw
+      hash: md5
+      md5: 719a03087a4657df9faa7b28f64e3118.dir
+      size: 7992714
+      nfiles: 84
+    - path: ml/dataset
+      hash: md5
+      md5: 0ae23046143c1f2640af978ae8b4ddf0.dir
+      size: 102429
+      nfiles: 20
+    outs:
+    - path: data/processed/logs.parquet
+      hash: md5
+      md5: dab571ba51e5782e9fe97927e41e15b4
+      size: 14049480
+    - path: data/processed/sequence_index.json
+      hash: md5
+      md5: 6582f91f925a8f9784c24c99d03931eb
+      size: 1536
+    - path: data/processed/sequence_mask.npy
+      hash: md5
+      md5: a7d49da054f772d0779cfef8b9e53072
+      size: 302456
+    - path: data/processed/sequences.npy
+      hash: md5
+      md5: 84ffbc00ec5f812bbbdbfebd90dbad7d
+      size: 1209440
+    - path: data/processed/summary.json
+      hash: md5
+      md5: ce3f2ad6daac54e81c8b8534fb90a7dd
+      size: 1149
+    - path: data/processed/windows.parquet
+      hash: md5
+      md5: 49495674632f4c678ed3d27dd4995c97
+      size: 1034344
