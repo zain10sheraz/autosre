@@ -71,9 +71,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 4 (Sun 6 Dec 2026):** chaos engine (`make chaos TYPE=...`, `chaos-revert`, `chaos-run`, `chaos-status`); six failure types verified live; truth JSON in `bench/runs/` (git-ignored); production checkout + deploy log in `chaos/workdir/` (git-ignored). Lessons: `.patch` files must be excluded from whitespace hooks; use 10 load users on the dev VM; always `set -e` in multi-commit scripts.
 
+**Done — Day 5 (Tue 8 Dec 2026):** labelled dataset: 21 episodes, `dvc repro` rebuilds 494 windows (377 usable, ~63 independent), sequences and labelled logs; `python -m ml.dataset validate` 18/18. Lessons: split by episode not window; validate labels against metrics; `data/raw` has no DVC remote yet.
+
 **Process:** use separate topic branches per piece of work (not one big day branch); open each PR and merge it yourself.
 
-**Current day:** Day 5 — Dataset (not started)
+**Current day:** Day 6 — Detection ML (not started)
 
 **Blockers:** none
 
