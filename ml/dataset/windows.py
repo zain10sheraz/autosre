@@ -225,7 +225,7 @@ def parse_log_line(line: str) -> dict[str, Any]:
         "msg": doc.get("msg"),
         "logger": doc.get("logger"),
         "route": doc.get("route"),
-        "status": doc.get("status"),
+        "status": None if doc.get("status") is None else str(doc["status"]),
         "duration_ms": doc.get("duration_ms"),
         "trace_id": doc.get("trace_id"),
         "is_json": True,
