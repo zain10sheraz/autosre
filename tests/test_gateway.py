@@ -9,7 +9,7 @@ import fakeredis
 import pytest
 
 from gateway.cache import ResponseCache
-from gateway.client import AllModelsFailedError, LLMGateway
+from gateway.client import AllModelsFailedError, LLMGateway, retry_after_seconds
 from gateway.config import LLMConfig
 
 CONFIG = LLMConfig.model_validate(
@@ -75,6 +75,105 @@ def test_raises_when_every_model_fails() -> None:
     fake = FakeCompletion(failing_models={"groq/fast-model", "gemini/backup-model"})
     with pytest.raises(AllModelsFailedError):
         make_gateway(fake).complete("triage", MESSAGES)
+
+
+def test_empty_reply_falls_back_and_is_not_cached() -> None:
+    calls: list[str] = []
+
+    def completion(model: str, **_: Any) -> Any:
+        calls.append(model)
+        return fake_response("" if model == "groq/fast-model" else "real answer")
+
+    gw = LLMGateway(
+        config=CONFIG,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=completion,
+    )
+    result = gw.complete("triage", MESSAGES)
+    assert result.model == "gemini/backup-model"
+    assert result.content == "real answer"
+    assert gw.complete("triage", MESSAGES).cached  # the good answer is cached, not the empty one
+    assert calls == ["groq/fast-model", "gemini/backup-model"]
+
+
+def test_all_empty_replies_raise() -> None:
+    gw = LLMGateway(
+        config=CONFIG,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=lambda model, **_: fake_response("  "),
+    )
+    with pytest.raises(AllModelsFailedError, match="empty reply"):
+        gw.complete("triage", MESSAGES)
+
+
+def gateway_with(completion: Any, sleeps: list[float] | None = None) -> LLMGateway:
+    return LLMGateway(
+        config=CONFIG,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=completion,
+        sleep_fn=(sleeps if sleeps is not None else []).append,
+    )
+
+
+def test_waits_out_a_short_rate_limit_then_succeeds() -> None:
+    sleeps: list[float] = []
+    calls: list[str] = []
+
+    def completion(model: str, **_: Any) -> Any:
+        calls.append(model)
+        if len(calls) <= 2:  # the whole first sweep is rate limited
+            raise RateLimitError(
+                "Rate limit reached on tokens per minute. Please try again in 2.5s."
+            )
+        return fake_response("fine now")
+
+    result = gateway_with(completion, sleeps).complete("triage", MESSAGES)
+    assert result.content == "fine now"
+    assert sleeps == [3.0]  # the hint plus a half-second margin
+    assert calls == ["groq/fast-model", "gemini/backup-model", "groq/fast-model"]
+
+
+def test_does_not_wait_for_a_long_rate_limit() -> None:
+    sleeps: list[float] = []
+
+    def completion(model: str, **_: Any) -> Any:
+        raise RateLimitError("Rate limit reached. Please try again in 12m30.5s.")
+
+    with pytest.raises(AllModelsFailedError):
+        gateway_with(completion, sleeps).complete("triage", MESSAGES)
+    assert sleeps == []
+
+
+def test_retry_after_parses_seconds_and_minutes_and_ignores_other_errors() -> None:
+    assert retry_after_seconds(RateLimitError("try again in 21.495s")) == 21.495
+    assert retry_after_seconds(RateLimitError("Try again in 6m10.5s")) == 370.5
+    assert retry_after_seconds(RateLimitError("rate limited, no hint")) is None
+    assert retry_after_seconds(RuntimeError("503 try again in 5s")) is None
+
+
+def test_task_params_are_sent_and_call_overrides_win() -> None:
+    seen: list[dict[str, Any]] = []
+
+    def completion(model: str, **kwargs: Any) -> Any:
+        seen.append(kwargs)
+        return fake_response("ok")
+
+    config = LLMConfig.model_validate(
+        {
+            "tasks": {
+                "triage": {"models": ["groq/fast-model"], "params": {"reasoning_effort": "low"}}
+            }
+        }
+    )
+    gw = LLMGateway(
+        config=config,
+        cache=ResponseCache(fakeredis.FakeRedis(), ttl_seconds=60),
+        completion_fn=completion,
+    )
+    gw.complete("triage", MESSAGES)
+    gw.complete("triage", MESSAGES, reasoning_effort="high", max_tokens=77)
+    assert seen[0]["reasoning_effort"] == "low"
+    assert seen[1]["reasoning_effort"] == "high" and seen[1]["max_tokens"] == 77
 
 
 def test_unknown_task_is_rejected() -> None:

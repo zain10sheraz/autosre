@@ -1,8 +1,15 @@
-# Agent settings (implemented Days 8-10).
+# Agent settings (Days 8-10).
 
 graph:
-  max_investigation_steps: 8
+  max_investigation_steps: 8   # tool calls the Investigator may make before it must conclude
   max_fix_attempts: 2
+  max_llm_retries: 2           # re-asks when the model returns invalid JSON
+  use_ml_tools: true
+  min_probes_before_unknown: 3           # false = "LLM-only" ablation: no ranker prefetch, no rank tool
+
+llm:
+  triage_max_tokens: 1200      # thinking models need room (empty replies below ~512)
+  investigator_max_tokens: 1500
 
 guardrails:
   # Actions the agents may take without a human
@@ -24,3 +31,16 @@ guardrails:
 memory:
   top_k_past_incidents: 3
   min_similarity: 0.75
+
+# Read-only tools the Investigator can call. Every tool output is truncated and secrets are redacted.
+tools:
+  prometheus_url: http://localhost:9090
+  loki_url: http://localhost:3100
+  workdir: chaos/workdir                 # production checkout + deploy log (see chaos/workdir.py)
+  deploy_log: chaos/workdir/deploys.jsonl
+  shoplite_repo: chaos/workdir/shoplite  # git repo `git_diff` reads
+  config_file: chaos/workdir/chaos.env   # deploy-time config overrides `get_service_config` reads
+  rca_model: data/processed/rca_model.json
+  max_output_chars: 2500
+  redact_keys: [PASSWORD, SECRET, TOKEN, KEY]
+  services: [orders, payments, inventory]
