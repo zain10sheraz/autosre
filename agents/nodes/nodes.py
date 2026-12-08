@@ -1,0 +1,276 @@
+"""Graph nodes: triage, one investigation step, and the forced conclusion."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from agents.config import AgentsConfig
+from agents.llm import Completer, InvalidModelOutputError, ask_json
+from agents.state import Diagnosis, IncidentState, Severity, ToolCall, TriageResult
+from agents.tools.base import ToolRegistry
+from agents.tracing import Recorder, Tracer
+
+PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+
+
+@dataclass
+class AgentDeps:
+    gateway: Completer
+    registry: ToolRegistry
+    cfg: AgentsConfig
+    tracer: Tracer
+
+
+class TriageOut(BaseModel):
+    severity: Severity
+    suspected_services: list[str] = Field(default_factory=list)
+    hypothesis: str
+    first_checks: list[str] = Field(default_factory=list)
+
+
+class Step(BaseModel):
+    """One Investigator decision: call a tool, or finish with a diagnosis."""
+
+    thought: str = ""
+    action: Literal["tool", "final"]
+    tool: str | None = None
+    args: dict[str, Any] = Field(default_factory=dict)
+    diagnosis: Diagnosis | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> Step:
+        if self.action == "tool" and not self.tool:
+            raise ValueError("action 'tool' needs a 'tool' name")
+        if self.action == "final" and self.diagnosis is None:
+            raise ValueError("action 'final' needs a 'diagnosis' object")
+        return self
+
+
+def iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def _alert_text(state: IncidentState) -> str:
+    a = state.alert
+    return (
+        f"Incident {a.id}\nAlert: {a.title}\nDetails: {a.description or '(none)'}\n"
+        f"Alerting service: {a.service or 'not identified'}\nTime: {iso(a.as_of)}"
+    )
+
+
+# ------------------------------------------------------------------------------------- triage
+
+
+def triage(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
+    rec = Recorder(deps.tracer)
+    usage = state.usage.model_copy()
+    with rec.span("node", "triage", _alert_text(state)) as node:
+        hint: str | None = None
+        if deps.cfg.graph.use_ml_tools and "rank_root_causes" in deps.registry.names():
+            with rec.span("tool", "rank_root_causes", "prefetch for triage") as tool:
+                hint, failed = deps.registry.call("rank_root_causes", {})
+                tool.set(output=hint, error=failed)
+            hint = None if failed else hint
+        user = _alert_text(state) + (f"\n\nML root-cause ranker (hint):\n{hint}" if hint else "")
+        try:
+            out, _ = ask_json(
+                deps.gateway,
+                "triage",
+                [
+                    {"role": "system", "content": (PROMPTS / "triage.md").read_text()},
+                    {"role": "user", "content": user},
+                ],
+                TriageOut,
+                retries=deps.cfg.graph.max_llm_retries,
+                max_tokens=deps.cfg.llm.triage_max_tokens,
+                usage=usage,
+                recorder=rec,
+            )
+        except InvalidModelOutputError as exc:
+            node.set(output=str(exc), error=True)
+            return {
+                "status": "triaged",
+                "triage": TriageResult(
+                    severity="sev2", suspected_services=[], hypothesis="triage failed", ml_hint=hint
+                ),
+                "error": str(exc),
+                "usage": usage,
+                "trace": [*state.trace, *rec.events],
+            }
+        triage_result = TriageResult(**out.model_dump(), ml_hint=hint)
+        node.set(output=triage_result.model_dump_json())
+    return {
+        "status": "triaged",
+        "triage": triage_result,
+        "usage": usage,
+        "trace": [*state.trace, *rec.events],
+    }
+
+
+# ------------------------------------------------------------------------------- investigator
+
+
+def _system_prompt(state: IncidentState, deps: AgentDeps) -> str:
+    return (
+        (PROMPTS / "investigator.md")
+        .read_text()
+        .replace("{max_steps}", str(deps.cfg.graph.max_investigation_steps))
+        .replace("{tools}", deps.registry.describe())
+        .replace("{as_of_iso}", iso(state.alert.as_of))
+    )
+
+
+def _opening_message(state: IncidentState) -> str:
+    t = state.triage
+    parts = [_alert_text(state)]
+    if t:
+        parts.append(
+            f"Triage: {t.severity}; suspected {t.suspected_services or 'unknown'}; "
+            f"hypothesis: {t.hypothesis}; first checks: {t.first_checks}"
+        )
+        if t.ml_hint:
+            parts.append(f"ML root-cause ranker (hint, verify it):\n{t.ml_hint}")
+    parts.append("Investigate and diagnose.")
+    return "\n\n".join(parts)
+
+
+def investigate_step(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
+    """One LLM decision. A tool request is executed and appended; 'final' ends the loop."""
+    rec = Recorder(deps.tracer)
+    usage = state.usage.model_copy()
+    transcript = list(state.transcript) or [{"role": "user", "content": _opening_message(state)}]
+    calls = list(state.tool_calls)
+    base: dict[str, Any] = {"status": "investigating"}
+
+    with rec.span("node", f"investigate#{state.steps + 1}", transcript[-1]["content"]) as node:
+        try:
+            step, raw = ask_json(
+                deps.gateway,
+                "investigator",
+                [{"role": "system", "content": _system_prompt(state, deps)}, *transcript],
+                Step,
+                retries=deps.cfg.graph.max_llm_retries,
+                max_tokens=deps.cfg.llm.investigator_max_tokens,
+                usage=usage,
+                recorder=rec,
+            )
+        except InvalidModelOutputError as exc:
+            node.set(output=str(exc), error=True)
+            return {
+                **base,
+                "error": str(exc),
+                "steps": deps.cfg.graph.max_investigation_steps,  # give up: go to conclude
+                "usage": usage,
+                "trace": [*state.trace, *rec.events],
+            }
+
+        if step.action == "final" and step.diagnosis is not None:
+            node.set(output=step.diagnosis.model_dump_json())
+            return {
+                "status": "diagnosed",
+                "diagnosis": step.diagnosis,
+                "transcript": [*transcript, {"role": "assistant", "content": raw}],
+                "usage": usage,
+                "trace": [*state.trace, *rec.events],
+            }
+
+        call_id = f"t{len(calls) + 1}"
+        assert step.tool is not None
+        seen = next(
+            (c for c in calls if c.tool == step.tool and c.args == step.args and not c.error), None
+        )
+        if seen is not None:
+            observation, failed, duration = (
+                f"You already ran exactly this call: see [{seen.id}]. Try something different "
+                "or give your final diagnosis.",
+                False,
+                0,
+            )
+        else:
+            with rec.span("tool", step.tool, json.dumps(step.args, default=str)) as tool:
+                observation, failed = deps.registry.call(step.tool, step.args)
+                tool.set(output=observation, error=failed)
+            duration = rec.events[-1].duration_ms
+        calls.append(
+            ToolCall(
+                id=call_id,
+                tool=step.tool,
+                args=step.args,
+                observation=observation,
+                error=failed,
+                duration_ms=duration,
+            )
+        )
+        left = deps.cfg.graph.max_investigation_steps - (state.steps + 1)
+        feedback = f"[{call_id}] {step.tool} -> {observation}\n(tool calls left: {left})"
+        node.set(output=feedback)
+
+    return {
+        **base,
+        "steps": state.steps + 1,
+        "tool_calls": calls,
+        "transcript": [
+            *transcript,
+            {"role": "assistant", "content": raw},
+            {"role": "user", "content": feedback},
+        ],
+        "usage": usage,
+        "trace": [*state.trace, *rec.events],
+    }
+
+
+def conclude(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
+    """Budget spent without a diagnosis: demand the best final answer, else report inconclusive."""
+    rec = Recorder(deps.tracer)
+    usage = state.usage.model_copy()
+    transcript = [
+        *state.transcript,
+        {
+            "role": "user",
+            "content": "Your tool budget is spent. Reply now with action 'final' and your best "
+            "diagnosis from the evidence so far (lower the confidence if unsure).",
+        },
+    ]
+    with rec.span("node", "conclude", transcript[-1]["content"]) as node:
+        try:
+            step, _ = ask_json(
+                deps.gateway,
+                "investigator",
+                [{"role": "system", "content": _system_prompt(state, deps)}, *transcript],
+                Step,
+                retries=deps.cfg.graph.max_llm_retries,
+                max_tokens=deps.cfg.llm.investigator_max_tokens,
+                usage=usage,
+                recorder=rec,
+            )
+            if step.diagnosis is None:
+                raise InvalidModelOutputError("no diagnosis in the final reply")
+            node.set(output=step.diagnosis.model_dump_json())
+            return {
+                "status": "diagnosed",
+                "diagnosis": step.diagnosis,
+                "usage": usage,
+                "trace": [*state.trace, *rec.events],
+            }
+        except InvalidModelOutputError as exc:
+            node.set(output=str(exc), error=True)
+            return {
+                "status": "inconclusive",
+                "diagnosis": Diagnosis(
+                    root_cause_service="unknown",
+                    summary="The investigation did not reach a diagnosis.",
+                    mechanism="",
+                    evidence=[],
+                    fix_class="none",
+                    confidence=0.0,
+                ),
+                "error": state.error or str(exc),
+                "usage": usage,
+                "trace": [*state.trace, *rec.events],
+            }

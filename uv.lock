@@ -371,7 +371,7 @@ wheels = [
 name = "autosre"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["dev", "ml"]
+default-groups = ["agents", "dev", "ml"]
 dependencies = [
     { name = "litellm" },
     { name = "pydantic" },
@@ -405,6 +405,10 @@ services = [
 ]
 
 [package.dev-dependencies]
+agents = [
+    { name = "langfuse" },
+    { name = "langgraph" },
+]
 dev = [
     { name = "dvc" },
     { name = "fakeredis" },
@@ -463,6 +467,10 @@ requires-dist = [
 provides-extras = ["services", "ml", "agents"]
 
 [package.metadata.requires-dev]
+agents = [
+    { name = "langfuse", specifier = ">=2.50" },
+    { name = "langgraph", specifier = ">=0.2" },
+]
 dev = [
     { name = "dvc", specifier = ">=3.67.1" },
     { name = "fakeredis", specifier = ">=2.23" },
