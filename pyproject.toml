@@ -23,6 +23,7 @@ agents = ["langgraph>=0.2", "langfuse>=2.50", "pgvector>=0.3", "pygithub>=2.4"]
 agents = [
     "langfuse>=2.50",
     "langgraph>=0.2",
+    "pygithub>=2.4",
 ]
 ml = [
     "drain3>=0.9",

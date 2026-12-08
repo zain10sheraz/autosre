@@ -76,6 +76,7 @@ def make_context(
     loki: FakeLoki | None = None,
     deploys: list[str] | None = None,
     env: str = "",
+    repo_path: Path | None = None,
 ) -> ToolContext:
     cfg = load_config()
     log = tmp_path / "deploys.jsonl"
@@ -86,7 +87,7 @@ def make_context(
         prom=prom or FakeProm(),
         loki=loki or FakeLoki(),
         deploys=DeployLog(log),
-        repo=GitRepo(tmp_path),
+        repo=GitRepo(repo_path or tmp_path),
         config_file=ConfigFile(conf),
         ranker=None,
         memory=NullMemory(),
@@ -95,11 +96,17 @@ def make_context(
     )
 
 
-def make_deps(llm: ScriptedLLM, ctx: ToolContext, max_steps: int = 3) -> AgentDeps:
+def make_deps(
+    llm: ScriptedLLM, ctx: ToolContext, max_steps: int = 3, fix_env: Any | None = None
+) -> AgentDeps:
     cfg = load_config()
     cfg.graph.max_investigation_steps = max_steps
     return AgentDeps(
-        gateway=llm, registry=build_registry(ctx, use_ml=False), cfg=cfg, tracer=NoopTracer()
+        gateway=llm,
+        registry=build_registry(ctx, use_ml=False),
+        cfg=cfg,
+        tracer=NoopTracer(),
+        fix_env=fix_env,
     )
 
 

@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from agents.config import AgentsConfig
+from agents.fix.env import FixEnv
 from agents.llm import Completer, InvalidModelOutputError, ask_json
 from agents.state import Diagnosis, IncidentState, Severity, ToolCall, TriageResult, Usage
 from agents.tools.base import ToolRegistry
@@ -26,6 +27,7 @@ class AgentDeps:
     registry: ToolRegistry
     cfg: AgentsConfig
     tracer: Tracer
+    fix_env: FixEnv | None = None  # None: the graph stops after the diagnosis (Day 8 behaviour)
 
 
 class TriageOut(BaseModel):

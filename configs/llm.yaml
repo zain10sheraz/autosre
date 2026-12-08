@@ -19,7 +19,10 @@ tasks:
   reviewer:
     models:
       - groq/openai/gpt-oss-120b
+      - gemini/gemini-flash-lite-latest
       - gemini/gemini-flash-latest
+    params:
+      reasoning_effort: low
 
   # Reasoning-heavy, long context: root-cause analysis, patch writing
   # Investigator: Groq first. It answers in ~2-5 s, while gemini-flash-latest was measured hanging
@@ -35,10 +38,14 @@ tasks:
       - gemini/gemini-flash-latest
     params:
       reasoning_effort: low
+  # Fixer writes code, so it reasons a bit more than the investigator (medium).
   fixer:
     models:
-      - gemini/gemini-flash-latest
       - groq/openai/gpt-oss-120b
+      - gemini/gemini-flash-lite-latest
+      - gemini/gemini-flash-latest
+    params:
+      reasoning_effort: medium
 
   # Postmortems and LLM-judge scoring in the benchmark
   writer:

@@ -6,6 +6,9 @@ import logging
 from dataclasses import dataclass
 
 from agents.config import AgentsConfig, load_config
+from agents.fix.env import FixEnv
+from agents.fix.publish import Publisher
+from agents.fix.sandbox import Sandbox
 from agents.graph import run_incident
 from agents.nodes.nodes import AgentDeps
 from agents.state import Alert, IncidentState
@@ -30,8 +33,28 @@ class Runtime:
         return run_incident(alert, self.deps)
 
 
+def build_fix_env(cfg: AgentsConfig) -> FixEnv:
+    """The Fixer's world. The publisher is None unless GITHUB_TOKEN and GITHUB_FIX_REPO are set;
+    it raises if GITHUB_FIX_REPO is not an allowed repository (so a typo cannot target autosre)."""
+    f = cfg.fix
+    return FixEnv(
+        source=cfg.tools.resolve(cfg.tools.shoplite_repo),
+        workspace_root=cfg.tools.resolve(f.workspace_root),
+        sandbox=Sandbox(f.sandbox),
+        publisher=Publisher.from_env(
+            allowed_names=f.allowed_repo_names,
+            base_prefix=f.base_branch_prefix,
+            fix_prefix=f.fix_branch_prefix,
+        ),
+    )
+
+
 def build_runtime(
-    cfg: AgentsConfig | None = None, *, use_ml: bool | None = None, tracer: Tracer | None = None
+    cfg: AgentsConfig | None = None,
+    *,
+    use_ml: bool | None = None,
+    tracer: Tracer | None = None,
+    with_fixer: bool = True,
 ) -> Runtime:
     cfg = cfg or load_config()
     if use_ml is not None:
@@ -61,5 +84,6 @@ def build_runtime(
         registry=build_registry(ctx, use_ml=cfg.graph.use_ml_tools),
         cfg=cfg,
         tracer=tracer or tracer_from_env(),
+        fix_env=build_fix_env(cfg) if with_fixer else None,
     )
     return Runtime(deps, ctx)
