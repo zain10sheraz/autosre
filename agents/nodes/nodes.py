@@ -73,14 +73,22 @@ READ_CHANGE_TOOLS = {"git_diff", "get_service_config"}
 CHANGE_FIXES = {"rollback", "code_patch", "config_change"}
 
 
-def ungrounded(diagnosis: Diagnosis, calls: list[ToolCall]) -> str | None:
+def ungrounded(diagnosis: Diagnosis, calls: list[ToolCall], min_probes: int = 0) -> str | None:
     """Why a final answer must be rejected (None if it is grounded in probe results we hold).
 
     A model that answers before looking, or cites results that do not exist, is making evidence
-    up. The loop refuses such answers and tells the model what is wrong.
+    up; one that says "unknown" after a single probe has given up, not investigated. The loop
+    refuses such answers and tells the model what is wrong.
     """
     if not calls:
         return "You have not requested any probe yet, so you have no evidence. Request a probe."
+    if diagnosis.root_cause_service == "unknown" and len(calls) < min_probes:
+        # Seen live: memory_leak answered "unknown" after one get_recent_deploys, 6 steps unspent.
+        return (
+            f"You have run {len(calls)} probe(s) and are giving up. Before you conclude "
+            f"'unknown', run at least {min_probes}: check the metrics and logs of the suspected "
+            "services for what is actually abnormal."
+        )
     if (
         diagnosis.suspected_change_ref
         and diagnosis.fix_class in CHANGE_FIXES
@@ -229,7 +237,13 @@ def _decide(
         return {**base, "error": str(exc), "steps": deps.cfg.graph.max_investigation_steps}
 
     if step.action == "final" and step.diagnosis is not None:
-        rejection = ungrounded(step.diagnosis, calls)
+        rejection = ungrounded(
+            step.diagnosis,
+            calls,
+            min_probes=min(
+                deps.cfg.graph.min_probes_before_unknown, deps.cfg.graph.max_investigation_steps
+            ),
+        )
         if rejection is None:
             node.set(output=step.diagnosis.model_dump_json())
             return {

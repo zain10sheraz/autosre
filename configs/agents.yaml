@@ -4,7 +4,8 @@ graph:
   max_investigation_steps: 8   # tool calls the Investigator may make before it must conclude
   max_fix_attempts: 2
   max_llm_retries: 2           # re-asks when the model returns invalid JSON
-  use_ml_tools: true           # false = "LLM-only" ablation: no ranker prefetch, no rank tool
+  use_ml_tools: true
+  min_probes_before_unknown: 3           # false = "LLM-only" ablation: no ranker prefetch, no rank tool
 
 llm:
   triage_max_tokens: 1200      # thinking models need room (empty replies below ~512)

@@ -304,6 +304,24 @@ def test_blaming_a_change_requires_reading_it_first(tmp_path: Path) -> None:
     assert "have not read it" in llm.calls[3]["messages"][-1]["content"]
 
 
+def test_unknown_verdict_needs_a_minimum_of_probes(tmp_path: Path) -> None:
+    gives_up = final_answer("none", None, "nothing found [t1]").replace('"payments"', '"unknown"')
+    llm = ScriptedLLM(
+        [
+            TRIAGE,
+            tool_step("get_recent_deploys", minutes=30),
+            gives_up,  # refused: 1 probe < 3
+            tool_step("get_recent_deploys", minutes=60),
+            tool_step("get_recent_deploys", minutes=90),
+            gives_up,  # accepted: 3 probes run
+        ]
+    )
+    state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=6))
+    assert state.status == "diagnosed" and state.diagnosis is not None
+    assert state.diagnosis.root_cause_service == "unknown" and len(state.tool_calls) == 3
+    assert "giving up" in llm.calls[3]["messages"][-1]["content"]
+
+
 def test_final_answer_citing_a_missing_result_is_rejected(tmp_path: Path) -> None:
     invented = FINAL.replace("[t1]", "[t9]")
     llm = ScriptedLLM([TRIAGE, tool_step("get_recent_deploys", minutes=30), invented, FINAL])

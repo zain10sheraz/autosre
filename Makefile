@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: rca-eval serve-ml detect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -78,6 +78,9 @@ rca-eval: ## Tune + evaluate the root-cause ranker, write docs/results/rca.md an
 
 serve-ml: ## Serve /detect and /rank on :8100 (needs make detect-train and make rca-eval)
 	uv run uvicorn ml.serve.app:app --port 8100
+
+agent: ## Inject a fault (TYPE=bad_config|buggy_commit|memory_leak|...), investigate, revert, score. NOML=1 for LLM-only
+	uv run python -m agents.run --chaos $(TYPE) $(if $(NOML),--no-ml,)
 
 detect-train: ## Train + evaluate the 3 detectors, log to MLflow, write docs/results/detection.md
 	uv run python -m ml.detection.train

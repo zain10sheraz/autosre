@@ -20,6 +20,9 @@ class GraphCfg(_Strict):
     max_fix_attempts: int = Field(ge=0)
     max_llm_retries: int = Field(ge=0)
     use_ml_tools: bool = True
+    # An "unknown" verdict is refused until this many probes have run (healthy systems still
+    # end as unknown; it just has to be after looking).
+    min_probes_before_unknown: int = Field(default=3, ge=0)
 
 
 class LlmCfg(_Strict):
