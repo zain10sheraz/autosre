@@ -29,3 +29,11 @@ One entry per evening: what shipped, what broke, what's next.
 - Broke / lessons: (1) pre-commit whitespace hooks corrupt `.patch` files and my script kept going, so PR #12 merged with only its compose commit; fixed in #13 with a hook exclusion for `*.patch`. (2) `mem_limit` alone allows swap, so the leak never OOMed. (3) Pool-exhaustion needed an app that holds a transaction open. (4) 20 load users saturate the 3-core VM. (5) The laptop suspended once mid-run; timings from that run were discarded.
 - Not yet verified: the chaos engine has only been run on this machine; `dvc`/dataset use arrives Day 5.
 - Next: Day 5 — dataset: loop chaos + normal runs, export labelled metric windows and logs, DVC pipeline.
+
+## Day 5 — Mon 7 to Tue 8 Dec 2026
+- Shipped (PRs #16-#22): DVC init and typed dataset config; episode collector (metrics, logs, truth); labelled window builder (windows, sequences, labelled logs); `validate` command; DVC `windows` stage; fix for an interrupted chaos revert.
+- Verified: 21 episodes (6 failure types x 3 + 3 normal-load) recorded; `dvc repro` rebuilds 494 windows (377 usable: 248 anomalous, 129 normal, 117 transition excluded) plus sequences and 238k labelled log lines; 18/18 chaos episodes show their expected signal at >= 3 sd; 94 tests, CI green.
+- Honest caveat: windows overlap (60 s, 10 s stride), so the effective sample is ~63 independent windows. Day 6 must split by episode (train = episodes 1-2, test = episode 3) and report F1 with that in mind.
+- Broke: (1) the windows stage crashed on a mixed int/str `status` field in log JSON (now stringified); (2) validation found `db_pool_exhaustion-01` with no fault signal (error ratio had no zero baseline and the fault had not taken effect), so it was re-recorded and now passes; (3) WSL returned `E_UNEXPECTED` after a long uptime and needed `wsl --shutdown`; Docker had to be restarted and the stack brought up again.
+- Not done: `data/raw` has no DVC remote, so the raw episodes exist only on this laptop (back them up before wiping WSL).
+- Next: Day 6 — Isolation Forest baseline, LSTM autoencoder (Kaggle/Colab notebook), Drain3 log templates, MLflow.
