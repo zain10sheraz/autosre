@@ -30,6 +30,22 @@ def _run(argv: list[str], timeout: int) -> tuple[int, str]:
     return proc.returncode, proc.stdout + proc.stderr
 
 
+def clean_output(out: str, limit: int = 3000) -> str:
+    """What the Fixer is told about a failing run.
+
+    The app under test prints one JSON request-log line per HTTP call, and those landed at the
+    end of the output, so the last N characters were log noise and the failed assertion was
+    cut off (seen live: the Fixer retried blind). Drop the log lines, then start at pytest's
+    failure section when there is one.
+    """
+    lines = [ln for ln in out.splitlines() if not ln.lstrip().startswith('{"ts"')]
+    text = "\n".join(lines)
+    start = text.find(" FAILURES ")
+    if start != -1:
+        text = text[text.rfind("\n", 0, start) + 1 :]
+    return text[-limit:]
+
+
 class Sandbox:
     def __init__(self, cfg: SandboxCfg, runner: Runner = _run) -> None:
         self.cfg = cfg
@@ -86,6 +102,6 @@ class Sandbox:
         return TestRun(
             ran=True,
             passed=code == 0,
-            output=out[-3000:],
+            output=clean_output(out),
             duration_s=round(time.perf_counter() - start, 1),
         )
