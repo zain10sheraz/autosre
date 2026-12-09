@@ -248,9 +248,10 @@ def test_graph_triage_investigate_diagnose(tmp_path: Path) -> None:
     assert state.triage is not None and state.triage.severity == "sev1"
     assert [c.tool for c in state.tool_calls] == ["get_recent_deploys", "get_service_config"]
     assert "rotate credential" in state.tool_calls[0].observation
-    assert state.usage.llm_calls == 4 and state.usage.prompt_tokens == 40
+    assert state.usage.llm_calls == 5 and state.usage.prompt_tokens == 50  # 4 + the postmortem
     kinds = [e.kind for e in state.trace]
-    assert kinds.count("llm") == 4 and kinds.count("tool") == 2 and "node" in kinds
+    assert kinds.count("llm") == 5 and kinds.count("tool") == 2 and "node" in kinds
+    assert state.postmortem is not None and "## Timeline" in state.postmortem
     # the Investigator sees each observation, tagged with its id, in the next prompt
     assert "[t1] get_recent_deploys" in llm.calls[2]["messages"][-1]["content"]
     # the system prompt lists the tools and the budget but no placeholder is left unfilled
@@ -268,7 +269,8 @@ def test_budget_exhaustion_forces_a_final_answer(tmp_path: Path) -> None:
     )
     state = run_incident(ALERT, make_deps(llm, make_context(tmp_path), max_steps=2))
     assert state.status == "diagnosed" and state.steps == 2 and len(state.tool_calls) == 2
-    assert "budget is spent" in llm.calls[-1]["messages"][-1]["content"]
+    last_agent_call = [c for c in llm.calls if c["task"] != "writer"][-1]
+    assert "budget is spent" in last_agent_call["messages"][-1]["content"]
 
 
 def test_final_answer_before_any_probe_is_rejected(tmp_path: Path) -> None:
@@ -363,7 +365,7 @@ def test_probe_name_written_in_the_action_field_is_forgiven(tmp_path: Path) -> N
     llm = ScriptedLLM([TRIAGE, sloppy, FINAL])
     state = run_incident(ALERT, make_deps(llm, make_context(tmp_path)))
     assert [c.tool for c in state.tool_calls] == ["get_recent_deploys"]
-    assert state.status == "diagnosed" and state.usage.llm_calls == 3  # no retry was needed
+    assert state.status == "diagnosed" and state.usage.llm_calls == 4  # no retry; +postmortem
 
 
 def test_unparseable_model_ends_inconclusive_not_crashed(tmp_path: Path) -> None:

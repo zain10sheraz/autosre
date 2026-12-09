@@ -281,6 +281,15 @@ def pr_body(state: IncidentState) -> str:
             f"- Guardrail `{x.rule}`: {'✅' if x.passed else '❌'} {x.detail}" for x in r.findings
         ]
         lines.append(f"- Reviewer verdict: **{r.verdict}**")
+    if state.postmortem:
+        lines += [
+            "",
+            "<details><summary>Postmortem (draft)</summary>",
+            "",
+            state.postmortem,
+            "",
+            "</details>",
+        ]
     lines += [
         "",
         "---",

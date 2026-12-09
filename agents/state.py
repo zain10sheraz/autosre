@@ -167,6 +167,7 @@ class IncidentState(BaseModel):
     remembered: bool = False  # this incident was stored in memory at the end of the run
     review_feedback: list[str] = Field(default_factory=list)  # what the next attempt must address
     pr: PullRequest | None = None
+    postmortem: str | None = None  # markdown, written at the end of every run
     usage: Usage = Field(default_factory=Usage)
     trace: list[TraceEvent] = Field(default_factory=list)
     error: str | None = None
