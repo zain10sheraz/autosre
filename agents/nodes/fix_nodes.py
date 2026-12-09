@@ -217,7 +217,7 @@ def review(state: IncidentState, deps: AgentDeps) -> dict[str, Any]:
             findings = check(f, d.root_cause_service, deps.cfg)
             verdict, reasons = decide(findings, kind)
             if verdict == "revise" and f.tests and f.tests.ran and not f.tests.passed:
-                reasons.append(f"test output (tail):\n{f.tests.output[-1500:]}")
+                reasons.append(f"test output (failures):\n{f.tests.output[-2000:]}")
             if verdict == "approve" and kind == "code_patch":
                 try:
                     judged = _llm_review(state, deps, f, rec, usage)
