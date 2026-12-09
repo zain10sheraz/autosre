@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 
 from agents.config import AgentsConfig, load_config
@@ -14,6 +13,7 @@ from agents.graph import run_incident
 from agents.memory.embed import HashingEmbedder
 from agents.memory.store import InMemoryStore, PastIncidents, PgVectorStore
 from agents.nodes.nodes import AgentDeps
+from agents.pg import postgres_dsn
 from agents.state import Alert, IncidentState
 from agents.tools.backends import ConfigFile, DeployLog, GitRepo, RankBackend
 from agents.tools.builtin import NullMemory, ToolContext, build_registry
@@ -58,15 +58,8 @@ def build_memory(cfg: AgentsConfig) -> PastIncidents | None:
     if not m.enabled:
         return None
     embedder = HashingEmbedder(m.embedding_dim)
-    dsn = "postgresql://{u}:{p}@{h}:{port}/{d}".format(
-        u=os.environ.get("POSTGRES_USER", "autosre"),
-        p=os.environ.get("POSTGRES_PASSWORD", "autosre"),
-        h=os.environ.get("POSTGRES_HOST", "localhost"),
-        port=os.environ.get("POSTGRES_PORT", "5432"),
-        d=os.environ.get("POSTGRES_DB", "autosre"),
-    )
     try:
-        return PastIncidents(PgVectorStore(dsn, embedder, m.table), m.min_similarity)
+        return PastIncidents(PgVectorStore(postgres_dsn(), embedder, m.table), m.min_similarity)
     except Exception as exc:
         log.warning(
             "pgvector unavailable (%s); incident memory is in-process only", type(exc).__name__
