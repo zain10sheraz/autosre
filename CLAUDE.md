@@ -83,9 +83,11 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Process:** NEVER commit or push to `main` directly. Every piece of work goes on a `feat/...` branch, pushed to GitHub early so Zain can see it; then a PR, CI green, squash-merge, pull `main`.
 
-**Current day:** Day 10 — Agents III (human approval endpoint, postmortem, pgvector incident memory, `api/`). Open item first: the first real PR on `shoplite`.
+**Done — Day 10 (Wed 9 Dec 2026), real PR not yet verified:** incident memory (pgvector, hashing embedder, stores only tested + approved fixes, shown to the Investigator as a verify-it hint; ADR 0002), blameless postmortem on every run (facts from state, LLM narrative only), `api/` control plane (approve/reject with audit trail; approving only publishes the tested PR, restarts an allow-listed service, or records a plan; token required for writes, read-only without), sandbox now shows the failed assertion to the Fixer. Live `buggy_commit` x3: with memory 4 steps / 16.4k tokens vs 6 / 22.0k for the first run, but the no-memory control also took 4 steps, so the effect is within noise (single runs). Lessons: a code patch that keeps a buggy feature fails tests that encode the old behaviour (rollback is the fix that works; score by outcome); feed the Fixer the failed assertion, not logs; WSL can lose its network (`wsl --shutdown`).
 
-**Blockers:** `GITHUB_TOKEN` is still empty in `~/projects/autosre/.env` (WSL path). Needed once, to open the first real PR (fine-grained token, only `shoplite`, Contents + Pull requests read/write). Langfuse keys are optional (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`); tracing is only tested with a fake client until then.
+**Current day:** Day 11 — AutoSRE-Bench (repeat runs per condition; memory isolated per run; score by outcome).
+
+**Blockers:** `GITHUB_TOKEN` is in `~/projects/autosre/.env` but GitHub denies pushes to `shoplite`: Zain must edit the fine-grained token (only `shoplite`; Contents = Read and write, Pull requests = Read and write), then `make agent TYPE=buggy_commit` opens the first real PR. Langfuse keys are optional.
 
 (Update this section at the end of every day.)
 
