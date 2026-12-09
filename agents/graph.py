@@ -1,10 +1,16 @@
-"""The incident graph: triage -> (investigate)* -> [conclude] -> fix -> review -> open_pr.
+"""The incident graph:
+triage -> (investigate)* -> [conclude] -> fix -> review -> postmortem -> open_pr -> remember.
 
-START -> triage -> investigate --diagnosed--> (fixable?) --yes--> fix -> review --approve--> open_pr
-                      |  ^                         |no                  ^   |                    |
-                      |  +-- more evidence         v                    +---+ revise             v
-                      |      (bounded loop)       END                  (attempts left)           END
-                      +-- budget spent --> conclude --(fixable?)--> fix ...
+START -> triage -> investigate --diagnosed--> (fixable?) --yes--> fix -> review --approve-+
+                      |  ^                         |no                  ^   |             |
+                      |  +-- more evidence         |                    +---+ revise      |
+                      |      (bounded loop)        v                  (attempts left)    v
+                      +-- budget spent --> conclude ---------------> postmortem <---------+
+                                                                          |
+                          approved + tested fix: open_pr -> remember -> END   otherwise: END
+
+Every run ends in a postmortem (also inconclusive ones). It is written before the PR so the PR
+can carry it.
 """
 
 from __future__ import annotations
@@ -15,6 +21,7 @@ from langgraph.graph import END, START, StateGraph
 
 from agents.nodes.fix_nodes import fix, fixable, open_pr, remember, review, route_after_review
 from agents.nodes.nodes import AgentDeps, conclude, investigate_step, triage
+from agents.postmortem import postmortem
 from agents.state import Alert, IncidentState
 
 
@@ -30,6 +37,13 @@ def route_after_diagnosis(state: IncidentState, deps: AgentDeps) -> str:
     return "fix" if fixable(state, deps) else "done"
 
 
+def route_after_postmortem(state: IncidentState) -> str:
+    """The postmortem is written before the PR so the PR can carry it; only an approved,
+    tested fix goes on to open one."""
+    approved = state.review is not None and state.review.verdict == "approve"
+    return "open_pr" if approved and state.fix is not None else "done"
+
+
 def build_graph(deps: AgentDeps) -> Any:
     graph = StateGraph(IncidentState)
     graph.add_node("triage", lambda s: triage(s, deps))
@@ -37,6 +51,7 @@ def build_graph(deps: AgentDeps) -> Any:
     graph.add_node("conclude", lambda s: conclude(s, deps))
     graph.add_node("fix", lambda s: fix(s, deps))
     graph.add_node("review", lambda s: review(s, deps))
+    graph.add_node("postmortem", lambda s: postmortem(s, deps))
     graph.add_node("open_pr", lambda s: open_pr(s, deps))
     graph.add_node("remember", lambda s: remember(s, deps))
     graph.add_edge(START, "triage")
@@ -44,18 +59,23 @@ def build_graph(deps: AgentDeps) -> Any:
     graph.add_conditional_edges(
         "investigate",
         lambda s: route_after_investigate(s, deps),
-        {"investigate": "investigate", "conclude": "conclude", "fix": "fix", "done": END},
+        {"investigate": "investigate", "conclude": "conclude", "fix": "fix", "done": "postmortem"},
     )
     graph.add_conditional_edges(
         "conclude",
         lambda s: route_after_diagnosis(s, deps),
-        {"fix": "fix", "done": END},
+        {"fix": "fix", "done": "postmortem"},
     )
     graph.add_edge("fix", "review")
     graph.add_conditional_edges(
         "review",
         lambda s: route_after_review(s, deps),
-        {"fix": "fix", "open_pr": "open_pr", "done": END},
+        {"fix": "fix", "open_pr": "postmortem", "done": "postmortem"},
+    )
+    graph.add_conditional_edges(
+        "postmortem",
+        route_after_postmortem,
+        {"open_pr": "open_pr", "done": END},
     )
     graph.add_edge("open_pr", "remember")
     graph.add_edge("remember", END)

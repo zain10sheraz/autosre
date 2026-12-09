@@ -10,6 +10,7 @@ graph:
 llm:
   triage_max_tokens: 1200      # thinking models need room (empty replies below ~512)
   investigator_max_tokens: 1500
+  writer_max_tokens: 2000      # postmortem narrative
 
 # The Fixer works in a clone of the production checkout, never in production itself.
 fix:

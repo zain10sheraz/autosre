@@ -16,6 +16,15 @@ from gateway import LLMResult
 from ml.dataset.sources import LogLine, Series
 
 AS_OF = 1_800_000_000.0
+NARRATIVE = json.dumps(
+    {
+        "summary": "A bad change broke the service.",
+        "impact": "Orders failed with 5xx.",
+        "went_well": ["Diagnosed from deploy history"],
+        "went_poorly": ["Detected only after errors started"],
+        "action_items": ["Add a test for the edge case"],
+    }
+)
 
 
 class ScriptedLLM:
@@ -23,13 +32,17 @@ class ScriptedLLM:
 
     def __init__(self, replies: list[str]) -> None:
         self.replies = list(replies)
+        self.writer_reply = NARRATIVE
         self.calls: list[dict[str, Any]] = []
 
     def complete(
         self, task: str, messages: list[dict[str, Any]], *, use_cache: bool = True, **kw: Any
     ) -> LLMResult:
         self.calls.append({"task": task, "messages": messages, **kw})
-        reply = self.replies.pop(0) if self.replies else '{"action": "tool", "tool": "nope"}'
+        if task == "writer":  # the postmortem narrative never consumes the scripted replies
+            reply = self.writer_reply
+        else:
+            reply = self.replies.pop(0) if self.replies else '{"action": "tool", "tool": "nope"}'
         return LLMResult(
             task=task,
             model="fake/model",

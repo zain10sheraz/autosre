@@ -83,6 +83,8 @@ def render(state: IncidentState) -> str:
         out.append(f"PR: {p.url}" if p.opened else f"PR not opened: {p.reason}")
     if state.error:
         out.append(f"error: {state.error}")
+    if state.postmortem:
+        out += ["", state.postmortem]
     return "\n".join(out)
 
 

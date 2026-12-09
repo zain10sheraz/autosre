@@ -28,6 +28,7 @@ class GraphCfg(_Strict):
 class LlmCfg(_Strict):
     triage_max_tokens: int = Field(ge=256)
     investigator_max_tokens: int = Field(ge=256)
+    writer_max_tokens: int = Field(ge=256)
 
 
 class GuardrailCfg(_Strict):
