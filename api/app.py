@@ -1,0 +1,274 @@
+"""Control-plane API: start investigations, read incidents, approve or reject proposed fixes.
+
+Read endpoints are open (the console and Grafana use them); everything that changes anything
+(start, approve, reject) needs `Authorization: Bearer <AUTOSRE_API_TOKEN>`. With no token
+configured the API is read-only, so a forgotten setting fails closed.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+import threading
+import time
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import PlainTextResponse
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+    generate_latest,
+)
+
+from agents.state import Alert, IncidentState, PullRequest
+from api.actions import APPROVABLE, Executor, NotApprovable, plan_action
+from api.models import (
+    Approval,
+    AuditEvent,
+    DecisionRequest,
+    IncidentRow,
+    IncidentSummary,
+    StartRequest,
+    now,
+)
+from api.store import IncidentStore
+
+log = logging.getLogger("autosre.api")
+ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+Investigator = Callable[[Alert], IncidentState]
+
+
+def summarize(row: IncidentRow) -> IncidentSummary:
+    s = row.state
+    waiting = bool(s and s.status in APPROVABLE and s.fix is not None and not _decided(row))
+    return IncidentSummary(
+        id=row.id,
+        run_status=row.run_status,
+        status=s.status if s else None,
+        title=s.alert.title if s else None,
+        service=s.diagnosis.root_cause_service if s and s.diagnosis else None,
+        fix_kind=s.fix.plan.kind if s and s.fix else None,
+        awaiting_approval=waiting,
+        decision=row.approval.decision if row.approval else None,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _decided(row: IncidentRow) -> bool:
+    """A decision is final, except an approved action that failed (it may be retried)."""
+    a = row.approval
+    return a is not None and (a.decision == "rejected" or a.ok)
+
+
+def create_app(
+    store: IncidentStore,
+    investigate: Investigator,
+    executor: Executor,
+    services: list[str],
+    *,
+    token: str | None,
+    default_alert: Callable[[], Alert] | None = None,
+) -> FastAPI:
+    app = FastAPI(title="AutoSRE control plane", version="0.1.0")
+    registry = CollectorRegistry()
+    requests_total = Counter(
+        "api_requests_total", "HTTP requests", ["method", "route", "status"], registry=registry
+    )
+    duration = Histogram(
+        "api_request_duration_seconds", "HTTP latency", ["route"], registry=registry
+    )
+    incidents_total = Counter(
+        "autosre_incidents_total", "Finished investigations", ["status"], registry=registry
+    )
+    approvals_total = Counter(
+        "autosre_approvals_total", "Human decisions", ["decision", "action"], registry=registry
+    )
+    decision_lock = threading.Lock()  # one decision at a time: no double execution
+    running = threading.Semaphore(1)  # one investigation at a time (free-tier LLM, 8 GB laptop)
+
+    @app.middleware("http")
+    async def red_metrics(request: Request, call_next: Callable) -> Response:  # type: ignore[type-arg]
+        start = time.perf_counter()
+        status = 500
+        try:
+            response: Response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            requests_total.labels(request.method, route, str(status)).inc()
+            duration.labels(route).observe(time.perf_counter() - start)
+
+    def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
+        if not token:
+            raise HTTPException(403, "read-only: set AUTOSRE_API_TOKEN to enable changes")
+        supplied = (authorization or "").removeprefix("Bearer ").strip()
+        if not secrets.compare_digest(supplied.encode(), token.encode()):
+            raise HTTPException(401, "missing or wrong bearer token")
+
+    Auth = Depends(require_token)
+
+    def load(incident_id: str) -> IncidentRow:
+        if not ID.match(incident_id):
+            raise HTTPException(404, "no such incident")
+        row = store.get(incident_id)
+        if row is None:
+            raise HTTPException(404, "no such incident")
+        return row
+
+    def run_investigation(alert: Alert) -> None:
+        row = IncidentRow(id=alert.id)
+        try:
+            row.state = investigate(alert)
+            row.run_status = "done"
+            incidents_total.labels(row.state.status).inc()
+        except Exception as exc:  # a crashed run must be visible, not silently "running"
+            log.exception("investigation %s crashed", alert.id)
+            row.run_status, row.error = "failed", f"{type(exc).__name__}: {str(exc)[:300]}"
+            incidents_total.labels("crashed").inc()
+        finally:
+            running.release()
+        row.updated_at = now()
+        existing = store.get(alert.id)
+        row.created_at = existing.created_at if existing else row.created_at
+        row.audit = existing.audit if existing else []
+        row.audit.append(AuditEvent(actor="autosre", action=f"investigation {row.run_status}"))
+        store.save(row)
+
+    # ----------------------------------------------------------------------------- read
+
+    @app.get("/health")
+    def health() -> dict[str, object]:
+        return {
+            "status": "ok",
+            "writes_enabled": bool(token),
+            "store": type(store).__name__,
+        }
+
+    @app.get("/metrics")
+    def metrics() -> Response:
+        return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
+
+    @app.get("/incidents", response_model=list[IncidentSummary])
+    def list_incidents(limit: int = 50) -> list[IncidentSummary]:
+        return [summarize(r) for r in store.list(max(1, min(limit, 200)))]
+
+    @app.get("/incidents/{incident_id}", response_model=IncidentRow)
+    def get_incident(incident_id: str) -> IncidentRow:
+        return load(incident_id)
+
+    @app.get("/incidents/{incident_id}/postmortem", response_class=PlainTextResponse)
+    def get_postmortem(incident_id: str) -> str:
+        row = load(incident_id)
+        if not (row.state and row.state.postmortem):
+            raise HTTPException(404, "no postmortem yet")
+        return row.state.postmortem
+
+    # ---------------------------------------------------------------------------- change
+
+    @app.post("/incidents", status_code=202, response_model=IncidentSummary, dependencies=[Auth])
+    def start(body: StartRequest, tasks: BackgroundTasks) -> IncidentSummary:
+        if body.title:
+            t = now()
+            alert = Alert(
+                id=f"inc-{int(t)}",
+                title=body.title,
+                description=body.description,
+                service=body.service,
+                fired_at=t,
+                as_of=t,
+            )
+        elif default_alert is not None:
+            alert = default_alert()
+        else:
+            raise HTTPException(422, "give a title, or configure Prometheus-based alerts")
+        if not running.acquire(blocking=False):
+            raise HTTPException(429, "an investigation is already running; try again when it ends")
+        try:  # the slot is released by the run itself; any failure before it starts frees it here
+            if store.get(alert.id):
+                raise HTTPException(409, f"incident {alert.id} already exists")
+            row = IncidentRow(
+                id=alert.id, audit=[AuditEvent(actor="api", action="investigation started")]
+            )
+            store.save(row)
+        except BaseException:
+            running.release()
+            raise
+        tasks.add_task(run_investigation, alert)
+        return summarize(row)
+
+    @app.post("/incidents/{incident_id}/approve", response_model=IncidentRow, dependencies=[Auth])
+    def approve(incident_id: str, body: DecisionRequest) -> IncidentRow:
+        with decision_lock:
+            row = load(incident_id)
+            if _decided(row):
+                raise HTTPException(409, "this incident already has a decision")
+            if row.state is None:
+                raise HTTPException(409, "the investigation has not finished")
+            try:
+                plan = plan_action(row.state, services)
+            except NotApprovable as exc:
+                raise HTTPException(409, str(exc)) from exc
+            row.audit.append(
+                AuditEvent(actor=body.reviewer, action="approved", detail=body.comment[:300])
+            )
+            ok, outcome = True, ""
+            try:
+                if plan.kind == "publish_pr":
+                    outcome = executor.publish_pr(row.state)
+                    row.state.pr = PullRequest(opened=True, url=outcome)
+                    row.state.status = "pr_opened"
+                elif plan.kind == "restart":
+                    assert row.state.fix is not None
+                    outcome = executor.restart(row.state.fix.plan.service)
+                else:
+                    outcome = f"recorded for a human to apply: {plan.description}"
+            except Exception as exc:
+                ok, outcome = False, f"failed: {str(exc)[:300]}"
+                log.warning("approved action failed for %s: %s", incident_id, outcome)
+            row.approval = Approval(
+                decision="approved",
+                reviewer=body.reviewer,
+                comment=body.comment,
+                action=plan.kind,
+                outcome=outcome,
+                ok=ok,
+            )
+            row.audit.append(
+                AuditEvent(
+                    actor="autosre",
+                    action=f"{plan.kind}: {'ok' if ok else 'failed'}",
+                    detail=outcome,
+                )
+            )
+            row.updated_at = now()
+            store.save(row)
+            approvals_total.labels("approved", plan.kind).inc()
+            return row
+
+    @app.post("/incidents/{incident_id}/reject", response_model=IncidentRow, dependencies=[Auth])
+    def reject(incident_id: str, body: DecisionRequest) -> IncidentRow:
+        with decision_lock:
+            row = load(incident_id)
+            if _decided(row):
+                raise HTTPException(409, "this incident already has a decision")
+            if row.state is None or row.state.status not in APPROVABLE:
+                raise HTTPException(409, "nothing is waiting for a decision")
+            row.approval = Approval(
+                decision="rejected", reviewer=body.reviewer, comment=body.comment, ok=True
+            )
+            row.audit.append(
+                AuditEvent(actor=body.reviewer, action="rejected", detail=body.comment[:300])
+            )
+            row.updated_at = now()
+            store.save(row)
+            approvals_total.labels("rejected", "none").inc()
+            return row
+
+    return app

@@ -79,6 +79,9 @@ rca-eval: ## Tune + evaluate the root-cause ranker, write docs/results/rca.md an
 serve-ml: ## Serve /detect and /rank on :8100 (needs make detect-train and make rca-eval)
 	uv run uvicorn ml.serve.app:app --port 8100
 
+api: ## Control-plane API on :8000 (set AUTOSRE_API_TOKEN in .env to allow approve/reject)
+	uv run uvicorn api.main:make_app --factory --host 127.0.0.1 --port 8000
+
 agent: ## Inject a fault (TYPE=bad_config|buggy_commit|memory_leak|...), investigate, revert, score. NOML=1 for LLM-only, NOMEM=1 without incident memory
 	uv run python -m agents.run --chaos $(TYPE) $(if $(NOML),--no-ml,) $(if $(NOMEM),--no-memory,)
 
