@@ -1,0 +1,54 @@
+{
+ "n": 36,
+ "top1": [
+  32,
+  36
+ ],
+ "top2": [
+  34,
+  36
+ ],
+ "mrr": 0.9351851851851851,
+ "held_out_top1": [
+  10,
+  12
+ ],
+ "ranks": {
+  "bad_config-01@105s": 1,
+  "bad_config-01@70s": 1,
+  "bad_config-02@105s": 1,
+  "bad_config-02@70s": 1,
+  "bad_config-03@105s": 1,
+  "bad_config-03@70s": 1,
+  "buggy_commit-01@105s": 1,
+  "buggy_commit-01@70s": 1,
+  "buggy_commit-02@105s": 1,
+  "buggy_commit-02@70s": 1,
+  "buggy_commit-03@105s": 1,
+  "buggy_commit-03@70s": 1,
+  "db_pool_exhaustion-01@105s": 1,
+  "db_pool_exhaustion-01@70s": 1,
+  "db_pool_exhaustion-02@105s": 2,
+  "db_pool_exhaustion-02@70s": 1,
+  "db_pool_exhaustion-03@105s": 1,
+  "db_pool_exhaustion-03@70s": 1,
+  "dependency_latency-01@105s": 1,
+  "dependency_latency-01@70s": 1,
+  "dependency_latency-02@105s": 1,
+  "dependency_latency-02@70s": 1,
+  "dependency_latency-03@105s": 1,
+  "dependency_latency-03@70s": 1,
+  "memory_leak-01@100s": 1,
+  "memory_leak-01@150s": 1,
+  "memory_leak-02@100s": 1,
+  "memory_leak-02@150s": 1,
+  "memory_leak-03@100s": 1,
+  "memory_leak-03@150s": 1,
+  "slow_query-01@105s": 1,
+  "slow_query-01@70s": 1,
+  "slow_query-02@105s": 1,
+  "slow_query-02@70s": 2,
+  "slow_query-03@105s": 3,
+  "slow_query-03@70s": 3
+ }
+}

@@ -318,3 +318,40 @@ def test_replay_config_returns_a_copy() -> None:
     cfg = ReplayConfig(env)
     cfg.read()["A"] = "2"
     assert cfg.read() == {"A": "1"}
+
+
+def test_escalated_config_fix_counts_as_correct_but_not_auto_resolved() -> None:
+    s = scenario(
+        failure_type="bad_config",
+        service="payments",
+        fix_class="config_change",
+        acceptable_fix_classes=["config_change"],
+        culprit_added=[],
+        fix_must_mention=["PAYMENTS_DB_PASSWORD"],
+    )
+    plan = {
+        "plan": {
+            "kind": "config_change",
+            "description": "restore PAYMENTS_DB_PASSWORD",
+            "edits": [],
+        },
+        "diff": "",
+    }
+    sc = score_run(s, run_with(plan, service="payments", review="escalate", passed=False))
+    assert sc.fix_correct and not sc.resolved
+    # a code fault needs passing tests even when escalated
+    code = scenario()
+    assert not score_run(code, run_with(rollback(), review="escalate", passed=False)).fix_correct
+
+
+def test_provider_outage_is_an_infra_error_not_an_agent_failure() -> None:
+    from bench.runner import infra_failure
+
+    down = {
+        "error": None,
+        "state": {"error": "investigator: no model available: All models failed"},
+    }
+    assert infra_failure(down) and "unavailable" in infra_failure(down)  # type: ignore[operator]
+    assert infra_failure({"error": "boom", "state": None}) == "boom"
+    assert infra_failure({"error": None, "state": {"error": None}}) is None
+    assert score_run(scenario(), {**run_with(rollback()), "state": down["state"]}).error

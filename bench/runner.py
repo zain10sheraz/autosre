@@ -77,6 +77,23 @@ class RepeatGateway:
         return self.inner.complete(task, messages, **kw)
 
 
+PROVIDER_DOWN = ("no model available", "All models failed")
+
+
+def infra_failure(run: dict[str, Any]) -> str | None:
+    """Why a run says nothing about the agents: the LLM providers refused (quota / rate limit).
+
+    The graph catches such errors and still returns a state, so the exception path alone would
+    count a provider outage as an agent failure.
+    """
+    if run.get("error"):
+        return str(run["error"])
+    err = (run.get("state") or {}).get("error") or ""
+    if any(marker in err for marker in PROVIDER_DOWN):
+        return "LLM providers unavailable: " + err[:120].replace("\n", " ")
+    return None
+
+
 def ordered(scenarios: list[Scenario]) -> list[Scenario]:
     """A fixed pseudo-random order, the same for every condition (matters for memory)."""
     return sorted(
@@ -144,7 +161,7 @@ def run_one(rt: Runtime, s: Scenario, cond: Condition, repeat: int, *, fix: bool
     except Exception as exc:  # an infrastructure failure (rate limits, network), not an answer
         error = f"{type(exc).__name__}: {str(exc)[:300]}"
         log.warning("%s %s failed: %s", cond.name, s.id, error)
-    return {
+    result = {
         "scenario": s.id,
         "condition": cond.name,
         "repeat": repeat,
@@ -152,6 +169,8 @@ def run_one(rt: Runtime, s: Scenario, cond: Condition, repeat: int, *, fix: bool
         "error": error,
         "state": json.loads(state.model_dump_json()) if state else None,
     }
+    result["error"] = infra_failure(result)
+    return result
 
 
 def build(cond: Condition, repeat: int, *, fix: bool) -> Runtime:
@@ -181,7 +200,7 @@ def run_all(
             todo = ordered(scenarios)[:limit]
             for i, s in enumerate(todo, 1):
                 path = run_path(name, s.id, repeat)
-                if path.exists() and not json.loads(path.read_text()).get("error"):
+                if path.exists() and not infra_failure(json.loads(path.read_text())):
                     # a finished run still has to teach the memory condition what it learned
                     replay_memory(rt, path)
                     continue
