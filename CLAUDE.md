@@ -87,7 +87,9 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 11 (Fri 11 Dec 2026), partial: pipeline complete, LLM runs incomplete:** AutoSRE-Bench (`bench/`, ADR 0003): 43 scenarios replayed from recorded chaos episodes (36 incidents, 3 false alarms, 4 prompt-injected alerts) through the real agents; `make bench` / `make bench-report` / `make baseline`; ML-only RCA top-1 89% (held-out 83%), detector 14/18 faults, median 20 s, 0 false alarms; hybrid 36/43 valid runs: service 82%, correct fix ready 74%, auto-resolved 35%, 0 unsafe; no usable LLM-only number yet (6/43 valid: free-tier Groq/Gemini daily quotas exhausted, those runs are excluded as infra errors). Memory hint shown in 0-2 of 43 runs, so the memory ablation shows nothing. Manual baseline (`make baseline`) not yet done by Zain.
 
-**Current day:** Day 11 follow-up (finish LLM-only reruns once quotas reset: `make bench`; then `make baseline`), then Day 12 — MLOps/DevOps.
+**Done — Day 12 (Fri 11 Dec 2026), partial:** CI eval gate (`make bench-smoke`, workflow `eval-gate.yml`): ranker + 10 committed slimmed agent runs re-scored against `bench/smoke/baseline.json`, no LLM/stack/DVC needed, fails on regression (PR #34 merged); GHCR image workflow for the three ShopLite images (`images.yml`, push verified only after merge); Helm chart `deploy/helm/shoplite` (helm lint + template pass locally and in CI); "AutoSRE — Control plane" Grafana dashboard + Prometheus scrape job for the API. **Not done:** k3d deploy (not run on the 8 GB laptop), AutoSRE API/agents image (torch makes it huge), Day 11 LLM-only reruns (free-tier quotas) and `make baseline` (Zain).
+
+**Current day:** Day 13 — Console (Next.js). Needs node (not installed yet). Also pending: Day 11 reruns (`make bench`) once LLM quotas reset.
 
 **Blockers:** `GITHUB_TOKEN` is in `~/projects/autosre/.env` but GitHub denies pushes to `shoplite`: Zain must edit the fine-grained token (only `shoplite`; Contents = Read and write, Pull requests = Read and write), then `make agent TYPE=buggy_commit` opens the first real PR. Langfuse keys are optional.
 

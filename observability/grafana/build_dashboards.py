@@ -353,8 +353,74 @@ def database() -> None:
     d.write()
 
 
+def autosre() -> None:
+    """The control plane itself: incidents it finished, human decisions, API health."""
+    d = Builder("autosre", "AutoSRE \u2014 Control plane")
+    d.stat("Investigations finished", "sum(autosre_incidents_total)", (0, 0, 6, 4), legend="all")
+    d.stat(
+        "Fixes ready for a human or PR",
+        'sum(autosre_incidents_total{status=~"fix_ready|needs_approval|pr_opened"})',
+        (6, 0, 6, 4),
+        legend="fix ready",
+    )
+    d.stat(
+        "Inconclusive or failed",
+        'sum(autosre_incidents_total{status=~"inconclusive|fix_failed"})',
+        (12, 0, 6, 4),
+        steps=OK_WARN_BAD(1, 3),
+        legend="no fix",
+    )
+    d.stat(
+        "API 5xx ratio",
+        'sum(rate(api_requests_total{status=~"5.."}[1m])) / '
+        "clamp_min(sum(rate(api_requests_total[1m])), 0.001)",
+        (18, 0, 6, 4),
+        unit="percentunit",
+        steps=OK_WARN_BAD(0.01, 0.05),
+        legend="api",
+    )
+    d.series(
+        "Investigations by final status",
+        [("sum by (status) (increase(autosre_incidents_total[15m]))", "{{status}}")],
+        (0, 4, 12, 8),
+        stack=True,
+    )
+    d.series(
+        "Human decisions (approve / reject)",
+        [
+            (
+                "sum by (decision, action) (increase(autosre_approvals_total[15m]))",
+                "{{decision}} {{action}}",
+            )
+        ],
+        (12, 4, 12, 8),
+        stack=True,
+    )
+    d.series(
+        "API request rate",
+        [("sum by (route) (rate(api_requests_total[1m]))", "{{route}}")],
+        (0, 12, 12, 8),
+        "reqps",
+    )
+    d.series(
+        "API p95 latency",
+        [
+            (
+                "histogram_quantile(0.95, sum by (le, route) "
+                "(rate(api_request_duration_seconds_bucket[1m])))",
+                "{{route}}",
+            )
+        ],
+        (12, 12, 12, 8),
+        "s",
+        OK_WARN_BAD(0.5, 1),
+    )
+    d.write()
+
+
 if __name__ == "__main__":
     golden_signals()
     service_detail()
     database()
+    autosre()
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

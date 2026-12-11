@@ -1,0 +1,6 @@
+apiVersion: v2
+name: shoplite
+description: ShopLite (orders, payments, inventory), the victim app AutoSRE investigates
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
