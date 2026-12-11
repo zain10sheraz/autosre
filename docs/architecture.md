@@ -28,3 +28,10 @@ See `docs/decisions/`. One short ADR per decision that a reviewer might question
 | loki | 256 MB |
 | grafana | 192 MB |
 | each ShopLite service | 128–256 MB |
+
+## Components added after Day 8
+
+- **Incident memory** (pgvector, hashing embedder): stores only tested, approved fixes; shown to the Investigator as a hint to verify (ADR 0002).
+- **Postmortem**: facts come from the recorded run, the LLM writes only the narrative.
+- **Control-plane API + console**: bearer-token writes, audit trail, SSE live trace, demo fault controls (off by default).
+- **AutoSRE-Bench**: recorded episodes replayed through the real agents, scorer, ablations, CI eval gate (ADR 0003).

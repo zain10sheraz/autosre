@@ -91,7 +91,9 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 13 (Fri 11 Dec 2026):** Next.js 15 + Tailwind console (`console/`, port 3001): incident list, start an investigation, live agent trace over SSE (the graph now streams state after every node and the API stores it, `GET /incidents/{id}/events`), diagnosis / fix / diff / reviewer findings, approve / reject with audit trail, postmortem, benchmark page (`GET /benchmark`), demo fault inject / revert (`AUTOSRE_DEMO=1`, token-protected). `make demo` starts the stack, API and console. Verified: API tests, `tsc`, `next build`, and a real run over HTTP (investigation started, trace streamed, finished `diagnosed`). Not verified: clicking through in a browser, a full `make demo` with the stack up (RAM), real PR from the console.
 
-**Current day:** Day 14 — Ship (README, architecture diagram, ADRs, demo script, LinkedIn post). Pending: Day 11 reruns (`make bench`; the quotas may have reset), Zain's `make baseline`, GitHub token permissions.
+**Done — Day 14 (Sat 12 Dec 2026), project shipped with open items:** README (results with honest caveats, Mermaid architecture, quick start), `docs/demo-script.md`, `docs/linkedin-post.md`, architecture doc updated.
+
+**Current day:** none — build complete. Open items for Zain: (1) `make bench` after the Groq/Gemini quotas reset (fills LLM-only and the missing hybrid runs; then update README results and the LinkedIn numbers); (2) `make baseline` (5 timed manual investigations) for the MTTR line; (3) fix the fine-grained GitHub token (shoplite only; Contents + Pull requests = Read and write) and run `make agent TYPE=buggy_commit` for the first real PR; (4) record the demo video from `docs/demo-script.md`; (5) post.
 
 **Blockers:** `GITHUB_TOKEN` is in `~/projects/autosre/.env` but GitHub denies pushes to `shoplite`: Zain must edit the fine-grained token (only `shoplite`; Contents = Read and write, Pull requests = Read and write), then `make agent TYPE=buggy_commit` opens the first real PR. Langfuse keys are optional.
 
