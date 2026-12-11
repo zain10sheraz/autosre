@@ -20,3 +20,9 @@ scrape_configs:
   - job_name: inventory
     static_configs:
       - targets: ["inventory:8000"]
+
+  # The AutoSRE control-plane API (`make api` on the host; start it with --host 0.0.0.0 so the
+  # Prometheus container can reach it through host.docker.internal).
+  - job_name: autosre-api
+    static_configs:
+      - targets: ["host.docker.internal:8000"]

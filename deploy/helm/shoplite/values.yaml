@@ -1,0 +1,42 @@
+# Images are built by .github/workflows/images.yml and pushed to GHCR.
+image:
+  registry: ghcr.io/zain10sheraz
+  tag: latest
+  pullPolicy: IfNotPresent
+
+services:
+  orders:
+    env:
+      INVENTORY_URL: http://inventory:8000
+      PAYMENTS_URL: http://payments:8000
+  payments: {env: {}}
+  inventory: {env: {}}
+
+# Every container gets a hard memory limit (the repo's rule); the memory-leak fault depends on it.
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 256Mi}
+
+# In-cluster Postgres and Redis for the k3d demo. Set enabled: false and point `database.url` /
+# `redis.url` at managed services elsewhere.
+postgres:
+  enabled: true
+  image: pgvector/pgvector:pg16
+  user: autosre
+  database: autosre
+  existingSecret: ""   # a Secret with key POSTGRES_PASSWORD; empty = the chart creates one
+  password: autosre    # demo value only; override with --set or an existing Secret
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+redis:
+  enabled: true
+  image: redis:7-alpine
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 128Mi}
+
+database:
+  url: ""   # overrides the in-cluster URL when postgres.enabled is false
+redisExternal:
+  url: ""
