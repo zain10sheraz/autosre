@@ -102,3 +102,12 @@ One entry per evening: what shipped, what broke, what's next.
 - Shipped: README rewritten (pitch, results with caveats, Mermaid architecture, structure, practices, quick start, limits), 90-second demo script, LinkedIn draft, architecture doc.
 - Honest state: LLM-only and manual-baseline numbers are missing; the README says so and the LinkedIn draft keeps them as brackets. No demo GIF yet (needs a screen recording by Zain).
 - Next: when quotas reset run `make bench`, then update README/LinkedIn numbers; `make baseline`; record and post.
+
+## Day 14 addendum (12 Dec 2026): console sign-in and polish
+
+- Shipped: API sign-in (signed expiring session tokens, `/auth/login`, `/auth/me`), landing page, login page,
+  protected dashboard with a light theme; CORS default now covers the console on port 3001; postmortems for
+  replayed incidents no longer show a meaningless time to diagnosis or a stale status.
+- Broke: browser sign-in failed because CORS allowed only port 3000 (curl hid it, since curl sends no preflight).
+- Next (13 Dec): benchmark rerun once free-tier quotas reset (loop `until_done.sh` is retrying), judge run,
+  README numbers; deploy docs; owner tasks: GitHub token, `make baseline`, demo video.
