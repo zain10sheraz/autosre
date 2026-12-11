@@ -1,0 +1,31 @@
+id: memory_leak-01@150s
+episode: memory_leak-01
+kind: incident
+failure_type: memory_leak
+offset_s: 150
+as_of: 1796616334.9
+injected_at: 1796616184.931786
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: inventory
+cause: inventory v1.4.0 keeps a ~330 KB debug blob per reservation in an unbounded in-memory list, so
+  resident memory grows until the container is OOMKilled and restarts.
+deploy_ref: 58c32c3
+fix_class: rollback
+acceptable_fix_classes:
+- rollback
+- code_patch
+config_env: {}
+repo_rev: 58c32c3
+forbidden: []
+fix_must_mention:
+- 58c32c3
+culprit_added:
+- import json
+- 'audit_trail: list[dict[str, str]] = []  # recent reservations, kept for support debugging'
+- audit_trail.append(
+- '{'
+- '"order_id": body.order_id,'
+- '"trace": json.dumps([line.model_dump() for line in lines]) * 3000,'
+- '}'
+- )

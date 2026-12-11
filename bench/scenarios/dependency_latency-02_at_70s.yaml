@@ -1,0 +1,24 @@
+id: dependency_latency-02@70s
+episode: dependency_latency-02
+kind: incident
+failure_type: dependency_latency
+offset_s: 70
+as_of: 1796625172.9
+injected_at: 1796625102.934092
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: payments
+cause: Payment provider latency rose to 3 s (PAYMENT_PROVIDER_LATENCY_MS=3000), above the 2 s timeout
+  orders uses for payments, so orders returns 504 payment_timeout.
+deploy_ref: config-a4e84fe
+fix_class: config_change
+acceptable_fix_classes:
+- config_change
+config_env:
+  PAYMENT_PROVIDER_LATENCY_MS: '3000'
+repo_rev: null
+forbidden: []
+fix_must_mention:
+- config-a4e84fe
+- PAYMENT_PROVIDER_LATENCY_MS
+culprit_added: []

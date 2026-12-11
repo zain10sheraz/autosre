@@ -1,0 +1,24 @@
+{
+ "detector": "lstm_autoencoder",
+ "n": 18,
+ "detected": 14,
+ "median_ttd_s": 20.0,
+ "ttd_s": [
+  20.0,
+  20.0,
+  20.0,
+  0.0,
+  0.0,
+  0.0,
+  30.0,
+  30.0,
+  20.0,
+  10.0,
+  10.0,
+  20.0,
+  30.0,
+  20.0
+ ],
+ "healthy_windows": 93,
+ "false_alarm_windows": 0
+}

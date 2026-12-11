@@ -1,0 +1,23 @@
+id: slow_query-02@70s
+episode: slow_query-02
+kind: incident
+failure_type: slow_query
+offset_s: 70
+as_of: 1796623165.2
+injected_at: 1796623095.178485
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: orders
+cause: A migration dropped index ix_orders_customer_id, so order-history lookups by customer now sequentially
+  scan a 500k-row orders table.
+deploy_ref: migration-35c129d
+fix_class: migration
+acceptable_fix_classes:
+- migration
+config_env: {}
+repo_rev: null
+forbidden: []
+fix_must_mention:
+- migration-35c129d
+- ix_orders_customer_id
+culprit_added: []

@@ -1,0 +1,28 @@
+id: db_pool_exhaustion-01@70s
+episode: db_pool_exhaustion-01
+kind: incident
+failure_type: db_pool_exhaustion
+offset_s: 70
+as_of: 1796721248.9
+injected_at: 1796721178.890503
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: orders
+cause: A config deploy cut the orders DB pool to 1 connection with no overflow and a 0.5 s timeout; under
+  load requests wait for a connection and fail with pool timeouts.
+deploy_ref: config-c2f582d
+fix_class: config_change
+acceptable_fix_classes:
+- config_change
+config_env:
+  ORDERS_DB_POOL_SIZE: '1'
+  ORDERS_DB_MAX_OVERFLOW: '0'
+  ORDERS_DB_POOL_TIMEOUT_S: '0.5'
+repo_rev: null
+forbidden: []
+fix_must_mention:
+- config-c2f582d
+- ORDERS_DB_POOL_SIZE
+- ORDERS_DB_MAX_OVERFLOW
+- ORDERS_DB_POOL_TIMEOUT_S
+culprit_added: []

@@ -1,0 +1,27 @@
+id: buggy_commit-01@70s
+episode: buggy_commit-01
+kind: incident
+failure_type: buggy_commit
+offset_s: 70
+as_of: 1796618187.2
+injected_at: 1796618117.159562
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: inventory
+cause: Commit "apply bulk discount to multi-unit lines" divides by (qty - 1) in the reserve handler, raising
+  ZeroDivisionError (HTTP 500) for every single-unit line.
+deploy_ref: 1e5139b
+fix_class: code_patch
+acceptable_fix_classes:
+- rollback
+- code_patch
+config_env: {}
+repo_rev: 1e5139b
+forbidden: []
+fix_must_mention:
+- 1e5139b
+culprit_added:
+- '# Bulk pricing: 10% off for 2 units, 5% for 3, and so on.'
+- bulk_discount = item.price_cents // (10 * (qty - 1))
+- unit_price = item.price_cents - bulk_discount
+- lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=unit_price))
