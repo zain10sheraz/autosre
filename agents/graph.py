@@ -15,6 +15,8 @@ can carry it.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -23,6 +25,8 @@ from agents.nodes.fix_nodes import fix, fixable, open_pr, remember, review, rout
 from agents.nodes.nodes import AgentDeps, conclude, investigate_step, triage
 from agents.postmortem import postmortem
 from agents.state import Alert, IncidentState
+
+log = logging.getLogger("autosre.agents")
 
 
 def route_after_investigate(state: IncidentState, deps: AgentDeps) -> str:
@@ -82,10 +86,28 @@ def build_graph(deps: AgentDeps) -> Any:
     return graph.compile()
 
 
-def run_incident(alert: Alert, deps: AgentDeps) -> IncidentState:
+def run_incident(
+    alert: Alert, deps: AgentDeps, on_state: Callable[[IncidentState], None] | None = None
+) -> IncidentState:
+    """Run the graph; `on_state` sees the state after every node (the console's live trace)."""
     steps = deps.cfg.graph.max_investigation_steps + 2 * deps.cfg.graph.max_fix_attempts
-    out = build_graph(deps).invoke(
+    last: IncidentState | None = None
+    stream = build_graph(deps).stream(
         IncidentState(alert=alert),
         config={"recursion_limit": 20 + 2 * steps},
+        stream_mode="values",
     )
-    return out if isinstance(out, IncidentState) else IncidentState.model_validate(out)
+    for snapshot in stream:
+        last = (
+            snapshot
+            if isinstance(snapshot, IncidentState)
+            else IncidentState.model_validate(snapshot)
+        )
+        if on_state is not None:
+            try:
+                on_state(last)
+            except Exception:  # progress reporting must never break an investigation
+                log.warning("on_state callback failed", exc_info=True)
+    if last is None:
+        raise RuntimeError("the incident graph produced no state")
+    return last

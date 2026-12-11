@@ -11,6 +11,7 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -52,13 +53,22 @@ def make_app() -> FastAPI:
                 holder["rt"] = build_runtime(cfg)
             return holder["rt"]
 
-    def investigate(alert: Alert) -> IncidentState:
-        return runtime().investigate(alert)
+    def investigate(
+        alert: Alert, on_state: Callable[[IncidentState], None] | None = None
+    ) -> IncidentState:
+        return runtime().investigate(alert, on_state)
 
     def default_alert() -> Alert:
         from agents.run import make_alert
 
         return make_alert(runtime().ctx.prom, time.time() - 5)
+
+    demo = None
+    if os.environ.get("AUTOSRE_DEMO") == "1":
+        from api.demo import ChaosDemo
+        from chaos.cli import build_engine
+
+        demo = ChaosDemo(build_engine())
 
     executor = DockerExecutor(build_fix_env(cfg).publisher, ROOT, cfg.tools.services)
     return create_app(
@@ -68,4 +78,10 @@ def make_app() -> FastAPI:
         cfg.tools.services,
         token=os.environ.get("AUTOSRE_API_TOKEN") or None,
         default_alert=default_alert,
+        demo=demo,
+        cors_origins=[
+            o.strip()
+            for o in os.environ.get("AUTOSRE_CORS_ORIGINS", "http://localhost:3000").split(",")
+            if o.strip()
+        ],
     )

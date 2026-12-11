@@ -1,0 +1,86 @@
+export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export type Summary = {
+  id: string;
+  run_status: "running" | "done" | "failed";
+  status: string | null;
+  title: string | null;
+  service: string | null;
+  fix_kind: string | null;
+  awaiting_approval: boolean;
+  decision: "approved" | "rejected" | null;
+  created_at: number;
+  updated_at: number;
+};
+
+export type TraceEvent = {
+  kind: "node" | "llm" | "tool";
+  name: string;
+  started_at: number;
+  duration_ms: number;
+  input: string;
+  output: string;
+  model?: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  error: boolean;
+};
+
+export type Incident = {
+  id: string;
+  run_status: "running" | "done" | "failed";
+  error: string | null;
+  approval: null | {
+    decision: string; reviewer: string; comment: string; action: string | null; outcome: string; ok: boolean;
+  };
+  audit: { ts: number; actor: string; action: string; detail: string }[];
+  state: null | {
+    status: string;
+    steps: number;
+    alert: { title: string; description: string };
+    triage: null | { severity: string; suspected_services: string[]; hypothesis: string };
+    diagnosis: null | {
+      root_cause_service: string; summary: string; mechanism: string; evidence: string[];
+      fix_class: string; confidence: number; suspected_change_ref: string | null;
+    };
+    fix: null | {
+      plan: { kind: string; description: string; ref: string | null };
+      diff: string; files: string[];
+      tests: null | { ran: boolean; passed: boolean };
+    };
+    review: null | { verdict: string; reasons: string[]; findings: { rule: string; passed: boolean; detail: string }[] };
+    pr: null | { opened: boolean; url: string | null; reason: string };
+    postmortem: string | null;
+    usage: { llm_calls: number; prompt_tokens: number; completion_tokens: number; cost_usd: number };
+    trace: TraceEvent[];
+  };
+};
+
+export type Benchmark = {
+  markdown: string;
+  summary: Record<string, {
+    runs: number; infra_errors: number;
+    rca_top1: [number, number]; fix_correct: [number, number]; resolved: [number, number];
+    unsafe: [number, number]; wall_med_s: string; tokens_med: string;
+  }>;
+};
+
+export function getToken(): string {
+  return typeof window === "undefined" ? "" : (localStorage.getItem("autosre_token") ?? "");
+}
+
+export async function api<T>(path: string, init?: RequestInit & { auth?: boolean }): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (init?.auth) headers.Authorization = `Bearer ${getToken()}`;
+  const res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init?.headers as object) } });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(`${res.status}: ${detail.detail ?? res.statusText}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const ago = (ts: number) => {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  return s < 90 ? `${Math.round(s)}s ago` : s < 5400 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`;
+};

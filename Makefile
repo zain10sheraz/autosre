@@ -46,7 +46,7 @@ lint: ## Lint and format check
 	uv run ruff format --check .
 
 typecheck: ## Type check
-	uv run mypy gateway chaos ml agents bench
+	uv run mypy gateway chaos ml agents bench api
 	@for s in inventory payments orders; do \
 		MYPYPATH=victim-app/common:victim-app/$$s uv run mypy --explicit-package-bases \
 			victim-app/$$s/app victim-app/common/shoplite_common || exit 1; \
@@ -118,8 +118,11 @@ shoplite-repo: ## Create the separate shoplite repo the Fixer opens PRs on (Day 
 	cd /tmp/shoplite && git init -b main && git add . && git commit -m "feat: initial ShopLite" \
 		&& gh repo create shoplite --public --source=. --remote=origin --push
 
-demo: ## Full demo  (Day 13)
-	@echo "Demo arrives on Day 13"
+demo: ## Whole demo from the browser: stack + API (demo controls) + console on http://localhost:3001
+	bash scripts/demo.sh
+
+console: ## Console dev server only (needs `make api` and node)
+	cd console && npm run dev
 
 clean: ## Remove caches
 	rm -rf .pytest_cache .mypy_cache .ruff_cache
