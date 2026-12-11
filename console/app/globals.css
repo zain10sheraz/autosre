@@ -2,4 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-slate-950 text-slate-100 antialiased; }
+html { scroll-behavior: smooth; }
+body { @apply bg-slate-50 font-sans text-slate-900 antialiased; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-glow hover:brightness-110; }
+  .btn-outline { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-500; }
+  .btn-success { @apply bg-emerald-600 text-white hover:bg-emerald-500; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100; }
+  .card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-card; }
+}

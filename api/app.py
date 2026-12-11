@@ -18,7 +18,16 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from prometheus_client import (
@@ -31,6 +40,7 @@ from prometheus_client import (
 
 from agents.state import Alert, IncidentState, PullRequest
 from api.actions import APPROVABLE, Executor, NotApprovable, plan_action
+from api.auth import LoginConfig
 from api.demo import DemoControl
 from api.models import (
     Approval,
@@ -83,6 +93,7 @@ def create_app(
     cors_origins: list[str] | None = None,
     results_dir: Path | None = None,
     demo: DemoControl | None = None,
+    login: LoginConfig | None = None,
 ) -> FastAPI:
     app = FastAPI(title="AutoSRE control plane", version="0.1.0")
     if cors_origins:
@@ -123,14 +134,31 @@ def create_app(
             requests_total.labels(request.method, route, str(status)).inc()
             duration.labels(route).observe(time.perf_counter() - start)
 
+    def caller(authorization: str | None, query_token: str | None = None) -> str | None:
+        """Who is calling: the signed-in email, 'api-token' for the static token, or None."""
+        supplied = (authorization or "").removeprefix("Bearer ").strip() or (query_token or "")
+        if not supplied:
+            return None
+        if token and secrets.compare_digest(supplied.encode(), token.encode()):
+            return "api-token"
+        return login.verify(supplied) if login else None
+
     def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
-        if not token:
+        if not token and not login:
             raise HTTPException(403, "read-only: set AUTOSRE_API_TOKEN to enable changes")
-        supplied = (authorization or "").removeprefix("Bearer ").strip()
-        if not secrets.compare_digest(supplied.encode(), token.encode()):
-            raise HTTPException(401, "missing or wrong bearer token")
+        if caller(authorization) is None:
+            raise HTTPException(401, "sign in, or send the bearer token")
+
+    def require_read(
+        authorization: Annotated[str | None, Header()] = None,
+        token_q: str | None = Query(None, alias="token"),
+    ) -> None:
+        """With a login configured, reads need a session too (EventSource can only use ?token=)."""
+        if login is not None and caller(authorization, token_q) is None:
+            raise HTTPException(401, "sign in required")
 
     Auth = Depends(require_token)
+    Reads = Depends(require_read)
 
     def load(incident_id: str) -> IncidentRow:
         if not ID.match(incident_id):
@@ -179,22 +207,26 @@ def create_app(
     def metrics() -> Response:
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
-    @app.get("/incidents", response_model=list[IncidentSummary])
+    @app.get("/incidents", response_model=list[IncidentSummary], dependencies=[Reads])
     def list_incidents(limit: int = 50) -> list[IncidentSummary]:
         return [summarize(r) for r in store.list(max(1, min(limit, 200)))]
 
-    @app.get("/incidents/{incident_id}", response_model=IncidentRow)
+    @app.get("/incidents/{incident_id}", response_model=IncidentRow, dependencies=[Reads])
     def get_incident(incident_id: str) -> IncidentRow:
         return load(incident_id)
 
-    @app.get("/incidents/{incident_id}/postmortem", response_class=PlainTextResponse)
+    @app.get(
+        "/incidents/{incident_id}/postmortem",
+        response_class=PlainTextResponse,
+        dependencies=[Reads],
+    )
     def get_postmortem(incident_id: str) -> str:
         row = load(incident_id)
         if not (row.state and row.state.postmortem):
             raise HTTPException(404, "no postmortem yet")
         return row.state.postmortem
 
-    @app.get("/incidents/{incident_id}/events")
+    @app.get("/incidents/{incident_id}/events", dependencies=[Reads])
     def incident_events(incident_id: str) -> StreamingResponse:
         """Server-sent events: every new trace event of a running investigation, then `done`."""
         load(incident_id)
@@ -220,7 +252,7 @@ def create_app(
         headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         return StreamingResponse(stream(), media_type="text/event-stream", headers=headers)
 
-    @app.get("/benchmark")
+    @app.get("/benchmark", dependencies=[Reads])
     def benchmark() -> dict[str, object]:
         """The latest AutoSRE-Bench report (written by `make bench`)."""
         md, js = bench_dir / "latest.md", bench_dir / "latest.json"
@@ -229,7 +261,28 @@ def create_app(
         summary = json.loads(js.read_text()).get("summary", {}) if js.exists() else {}
         return {"markdown": md.read_text(encoding="utf-8"), "summary": summary}
 
-    @app.get("/demo")
+    @app.post("/auth/login")
+    def sign_in(body: dict[str, str]) -> dict[str, object]:
+        if login is None:
+            raise HTTPException(404, "sign-in is not configured (AUTOSRE_ADMIN_EMAIL/PASSWORD)")
+        email = str(body.get("email", ""))
+        if not login.check(email, str(body.get("password", ""))):
+            time.sleep(0.5)  # slows down password guessing
+            raise HTTPException(401, "wrong email or password")
+        return {
+            "token": login.issue(login.email),
+            "email": login.email,
+            "expires_in": login.ttl_seconds,
+        }
+
+    @app.get("/auth/me")
+    def me(authorization: Annotated[str | None, Header()] = None) -> dict[str, object]:
+        who = caller(authorization)
+        if who is None:
+            raise HTTPException(401, "not signed in")
+        return {"email": who, "writes_enabled": True}
+
+    @app.get("/demo", dependencies=[Reads])
     def demo_info() -> dict[str, object]:
         return {"enabled": demo is not None, "types": demo.types() if demo else []}
 

@@ -30,3 +30,15 @@ which is the SSE use case; the browser reconnects for free and it goes through p
 1. Streaming graph state (`stream_mode="values"`) gives progress without changing the nodes.
 2. The UI holds no privileges; the API decides what an approval does.
 3. Demo controls are off by default and token-protected: a demo feature is still an attack surface.
+
+## Update: sign-in and landing page
+
+The first console had no login. Now `POST /auth/login` checks one configured account (constant-time compare)
+and returns a signed, expiring token: `base64url(email|expiry).hmac_sha256`. It is verified without a
+database, which keeps the API stateless. Trade-off: no per-user accounts or server-side revocation (rotate
+`AUTOSRE_SESSION_SECRET` to sign everyone out). With sign-in configured, reads need a session as well as
+writes; `EventSource` cannot set headers, so the SSE endpoint also accepts `?token=`.
+
+Interview question: *why not JWT?* The token here is a minimal JWT-like construct; a library adds
+algorithm-confusion and key-handling surface we do not need for one account. Use a vetted library once
+there are multiple users, roles or third-party issuers.
