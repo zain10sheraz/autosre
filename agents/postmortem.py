@@ -40,9 +40,24 @@ def _one_line(text: str, limit: int = EXCERPT) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def _run_start(state: IncidentState) -> float | None:
+    return min((e.started_at for e in state.trace), default=None)
+
+
+def alert_clock_is_live(state: IncidentState) -> bool:
+    """False for replayed incidents: the alert time is recorded data time, not this run clock."""
+    start = _run_start(state)
+    return start is None or 0 <= start - state.alert.fired_at <= 3600
+
+
 def timeline(state: IncidentState) -> list[str]:
     """Alert, then one line per graph node, in time order (UTC)."""
-    lines = [f"- `{_clock(state.alert.fired_at)}` alert fired: {_one_line(state.alert.title)}"]
+    title = _one_line(state.alert.title)
+    lines = (
+        [f"- `{_clock(state.alert.fired_at)}` alert fired: {title}"]
+        if alert_clock_is_live(state)
+        else [f"- alert received (replayed recording): {title}"]
+    )
     for e in sorted((e for e in state.trace if e.kind == "node"), key=lambda e: e.started_at):
         tail = f": {_one_line(e.output, 110)}" if e.output else ""
         mark = " (failed)" if e.error else ""
@@ -53,13 +68,27 @@ def timeline(state: IncidentState) -> list[str]:
 
 
 def seconds_to_diagnosis(state: IncidentState) -> float | None:
-    """From the alert to the end of the last investigation step (None if nothing was run)."""
+    """From the alert (or, for a replayed alert, the start of the agent run) to the end of the
+    last investigation step. None if nothing was run."""
     ends = [
         e.started_at + e.duration_ms / 1000
         for e in state.trace
         if e.kind == "node" and e.name.startswith(("investigate", "conclude"))
     ]
-    return round(max(ends) - state.alert.fired_at, 1) if ends else None
+    if not ends:
+        return None
+    start = state.alert.fired_at if alert_clock_is_live(state) else _run_start(state)
+    return round(max(ends) - (start or 0.0), 1)
+
+
+def outcome(state: IncidentState) -> str:
+    """Status for the report. The postmortem is written before the PR step sets the final status,
+    so a tested, approved fix is shown as fix_ready instead of the stale 'diagnosed'."""
+    approved = state.review is not None and state.review.verdict == "approve"
+    tested = state.fix is not None and state.fix.tests is not None and state.fix.tests.passed
+    if state.status == "diagnosed" and approved and tested:
+        return "fix_ready"
+    return str(state.status)
 
 
 def facts(state: IncidentState) -> str:
@@ -139,7 +168,7 @@ def render(state: IncidentState, n: Narrative | None) -> str:
     head = [
         f"# Postmortem: {state.alert.title} ({state.alert.id})",
         "",
-        f"**Status:** {state.status}"
+        f"**Status:** {outcome(state)}"
         + (f"  ·  **Service:** {d.root_cause_service}" if d else "")
         + (f"  ·  **Severity:** {state.triage.severity}" if state.triage else "")
         + (f"  ·  **Time to diagnosis:** {ttd}s" if ttd is not None else ""),

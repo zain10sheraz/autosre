@@ -162,3 +162,17 @@ def test_pr_body_carries_the_postmortem() -> None:
     body = pr_body(s)
     assert "<summary>Postmortem (draft)</summary>" in body and "## Action items" in body
     assert body.rstrip().endswith("AutoSRE never merges.")
+
+
+def test_replayed_alert_does_not_poison_time_to_diagnosis_or_timeline() -> None:
+    s = finished()
+    old = s.alert.model_copy(update={"fired_at": s.alert.fired_at - 400_000})  # recorded long ago
+    s = s.model_copy(update={"alert": old})
+    ttd = seconds_to_diagnosis(s)
+    assert ttd is not None and 0 <= ttd < 120
+    assert "replayed recording" in timeline(s)[0]
+
+
+def test_status_shows_fix_ready_once_a_tested_fix_is_approved() -> None:
+    s = finished().model_copy(update={"status": "diagnosed"})
+    assert "**Status:** fix_ready" in render(s, None)
