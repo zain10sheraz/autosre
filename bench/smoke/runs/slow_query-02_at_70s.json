@@ -1,0 +1,38 @@
+{
+ "scenario": "slow_query-02@70s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 22.6,
+ "error": null,
+ "state": {
+  "status": "diagnosed",
+  "steps": 7,
+  "diagnosis": {
+   "root_cause_service": "unknown",
+   "summary": "No active incident or ongoing failure detected; requests are completing successfully and metrics do not show sustained errors.",
+   "mechanism": "Although an anomaly was flagged, p95 latency on orders is low (~0.86s, well below 70s), DB pool utilisation is normal, and HTTP requests are returning successfully with standard status codes.",
+   "evidence": [
+    "Orders DB pool utilisation is low (0.1) [t2]",
+    "Orders p95 latency is under 1 second [t3]",
+    "Inventory DB pool utilisation is 0 [t4]",
+    "Logs show requests to inventory and payments succeeding normally [t5]"
+   ],
+   "fix_class": "none",
+   "confidence": 0.8,
+   "suspected_change_ref": null
+  },
+  "review": null,
+  "usage": {
+   "llm_calls": 9,
+   "cached_calls": 0,
+   "prompt_tokens": 23429,
+   "completion_tokens": 1568,
+   "cost_usd": 0.005263199999999999,
+   "llm_latency_ms": 20868
+  },
+  "error": null,
+  "fix": null,
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

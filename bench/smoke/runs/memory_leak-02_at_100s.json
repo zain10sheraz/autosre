@@ -1,0 +1,85 @@
+{
+ "scenario": "memory_leak-02@100s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 89.9,
+ "error": null,
+ "state": {
+  "status": "fix_ready",
+  "steps": 3,
+  "diagnosis": {
+   "root_cause_service": "inventory",
+   "summary": "The inventory service code change 852e0fc introduced a memory leak by appending large audit records to an unbounded in-memory list on every reservation.",
+   "mechanism": "Every reservation request appends a large dictionary containing a duplicated string trace into a global list `audit_trail` without ever clearing or evicting items. This rapidly consumes resident memory (RSS), eventually causing out-of-memory issues or extreme garbage collection pauses, leading to service degradation and cascading errors in orders.",
+   "evidence": [
+    "inventory deploy ref 852e0fc added an un-bounded `audit_trail` list that grows indefinitely [t2]",
+    "ML ranker flagged inventory with high RSS anomaly z=4"
+   ],
+   "fix_class": "rollback",
+   "confidence": 0.98,
+   "suspected_change_ref": "852e0fc"
+  },
+  "review": {
+   "verdict": "approve",
+   "reasons": [],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": true,
+     "detail": "open_pull_request is auto-approved"
+    },
+    {
+     "rule": "has_change",
+     "passed": true,
+     "detail": "1 file(s), 8 changed line(s)"
+    },
+    {
+     "rule": "scope",
+     "passed": true,
+     "detail": "in scope"
+    },
+    {
+     "rule": "size",
+     "passed": true,
+     "detail": "1 files / 8 lines (limit 6 / 150)"
+    },
+    {
+     "rule": "tests",
+     "passed": true,
+     "detail": "passed"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 6,
+   "cached_calls": 0,
+   "prompt_tokens": 11231,
+   "completion_tokens": 1436,
+   "cost_usd": 0.003312,
+   "llm_latency_ms": 7912
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "rollback",
+    "service": "inventory",
+    "description": "Revert 852e0fc: feat(inventory): keep a request audit trail for support debugging",
+    "ref": "852e0fc",
+    "edits": []
+   },
+   "diff": "diff --git a/inventory/app/main.py b/inventory/app/main.py\nindex c4f72b0..c694bc2 100644\n--- a/inventory/app/main.py\n+++ b/inventory/app/main.py\n@@ -2,7 +2,6 @@\n \n from __future__ import annotations\n \n-import json\n import logging\n import time\n \n@@ -33,7 +32,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:\n     seed(rt.sessions)\n     app = rt.app\n     get_session = session_dependency(rt.sessions)\n-    audit_trail: list[dict[str, str]] = []  # recent reservations, kept for support debugging\n \n     @app.get(\"/items\", response_model=list[ItemOut])\n     def list_items(session: Session = Depends(get_session)) -> list[Item]:\n@@ -87,12 +85,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:\n             session.add(Reservation(order_id=body.order_id, sku=sku, qty=qty))\n             lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=item.price_cents))\n         session.commit()\n-        audit_trail.append(\n-            {\n-                \"order_id\": body.order_id,\n-                \"trace\": json.dumps([line.model_dump() for line in lines]) * 3000,\n-            }\n-        )\n         total = sum(line.qty * line.unit_price_cents for line in lines)\n         return ReserveResponse(order_id=body.order_id, lines=lines, total_cents=total)",
+   "error": null,
+   "tests": {
+    "ran": true,
+    "passed": true
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

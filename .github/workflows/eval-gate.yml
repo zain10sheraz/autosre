@@ -1,5 +1,6 @@
-# Day 12: runs the 10-scenario AutoSRE-Bench smoke set on cached LLM responses
-# and fails the PR if RCA accuracy or resolution rate drops below the baseline.
+# Eval gate: re-runs the committed 10-scenario AutoSRE-Bench smoke set (no LLM calls, no stack,
+# no DVC data) and fails the PR if the ranker or the recorded agent runs score below the baseline
+# in bench/smoke/baseline.json. See bench/smoke.py for what is and is not gated.
 name: Eval gate
 
 on:
@@ -9,11 +10,17 @@ on:
       - "ml/**"
       - "gateway/**"
       - "configs/**"
+      - "bench/**"
 
 jobs:
   bench-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder until Day 12
-        run: echo "Eval gate is wired up on Day 12 (make bench-smoke + threshold check)."
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync
+      - name: Eval gate
+        run: make bench-smoke
