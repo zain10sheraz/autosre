@@ -36,3 +36,21 @@ jobs:
         run: |
           docker compose --profile core --profile obs --profile app --profile load config --quiet
           docker compose -f docker-compose.yml -f docker-compose.chaos.yml --profile core --profile app --profile load config --quiet
+
+  console:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Build
+        run: npx next build

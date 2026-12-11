@@ -7,16 +7,20 @@ configured the API is read-only, so a forgotten setting fails closed.
 
 from __future__ import annotations
 
+import inspect
+import json
 import logging
 import re
 import secrets
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
@@ -27,6 +31,7 @@ from prometheus_client import (
 
 from agents.state import Alert, IncidentState, PullRequest
 from api.actions import APPROVABLE, Executor, NotApprovable, plan_action
+from api.demo import DemoControl
 from api.models import (
     Approval,
     AuditEvent,
@@ -40,7 +45,8 @@ from api.store import IncidentStore
 
 log = logging.getLogger("autosre.api")
 ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
-Investigator = Callable[[Alert], IncidentState]
+Investigator = Callable[..., IncidentState]  # (alert) or (alert, on_state)
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def summarize(row: IncidentRow) -> IncidentSummary:
@@ -74,8 +80,20 @@ def create_app(
     *,
     token: str | None,
     default_alert: Callable[[], Alert] | None = None,
+    cors_origins: list[str] | None = None,
+    results_dir: Path | None = None,
+    demo: DemoControl | None = None,
 ) -> FastAPI:
     app = FastAPI(title="AutoSRE control plane", version="0.1.0")
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+    bench_dir = results_dir or ROOT / "bench" / "results"
+    wants_progress = len(inspect.signature(investigate).parameters) >= 2
     registry = CollectorRegistry()
     requests_total = Counter(
         "api_requests_total", "HTTP requests", ["method", "route", "status"], registry=registry
@@ -124,8 +142,14 @@ def create_app(
 
     def run_investigation(alert: Alert) -> None:
         row = IncidentRow(id=alert.id)
+
+        def progress(state: IncidentState) -> None:  # the live trace: save after every node
+            current = store.get(alert.id) or IncidentRow(id=alert.id)
+            current.state, current.updated_at = state, now()
+            store.save(current)
+
         try:
-            row.state = investigate(alert)
+            row.state = investigate(alert, progress) if wants_progress else investigate(alert)
             row.run_status = "done"
             incidents_total.labels(row.state.status).inc()
         except Exception as exc:  # a crashed run must be visible, not silently "running"
@@ -170,7 +194,61 @@ def create_app(
             raise HTTPException(404, "no postmortem yet")
         return row.state.postmortem
 
+    @app.get("/incidents/{incident_id}/events")
+    def incident_events(incident_id: str) -> StreamingResponse:
+        """Server-sent events: every new trace event of a running investigation, then `done`."""
+        load(incident_id)
+
+        def stream() -> Iterator[str]:
+            sent, deadline = 0, time.time() + 1800
+            while time.time() < deadline:
+                row = store.get(incident_id)
+                if row is None:
+                    return
+                trace = row.state.trace if row.state else []
+                for i, ev in enumerate(trace[sent:], start=sent):
+                    yield f"id: {i}\nevent: trace\ndata: {ev.model_dump_json()}\n\n"
+                sent = len(trace)
+                if row.state:
+                    snap = {"status": row.state.status, "steps": row.state.steps}
+                    yield f"event: status\ndata: {json.dumps(snap)}\n\n"
+                if row.run_status != "running":
+                    yield f"event: done\ndata: {json.dumps({'run_status': row.run_status})}\n\n"
+                    return
+                time.sleep(1.0)
+
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        return StreamingResponse(stream(), media_type="text/event-stream", headers=headers)
+
+    @app.get("/benchmark")
+    def benchmark() -> dict[str, object]:
+        """The latest AutoSRE-Bench report (written by `make bench`)."""
+        md, js = bench_dir / "latest.md", bench_dir / "latest.json"
+        if not md.exists():
+            raise HTTPException(404, "no benchmark results yet: run `make bench`")
+        summary = json.loads(js.read_text()).get("summary", {}) if js.exists() else {}
+        return {"markdown": md.read_text(encoding="utf-8"), "summary": summary}
+
+    @app.get("/demo")
+    def demo_info() -> dict[str, object]:
+        return {"enabled": demo is not None, "types": demo.types() if demo else []}
+
     # ---------------------------------------------------------------------------- change
+
+    @app.post("/demo/inject", dependencies=[Auth])
+    def demo_inject(body: dict[str, str]) -> dict[str, str]:
+        if demo is None:
+            raise HTTPException(404, "demo controls are off (set AUTOSRE_DEMO=1)")
+        try:
+            return {"message": demo.inject(str(body.get("type", "")))}
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/demo/revert", dependencies=[Auth])
+    def demo_revert() -> dict[str, str]:
+        if demo is None:
+            raise HTTPException(404, "demo controls are off (set AUTOSRE_DEMO=1)")
+        return {"message": demo.revert()}
 
     @app.post("/incidents", status_code=202, response_model=IncidentSummary, dependencies=[Auth])
     def start(body: StartRequest, tasks: BackgroundTasks) -> IncidentSummary:

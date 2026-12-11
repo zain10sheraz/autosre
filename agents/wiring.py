@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from agents.config import AgentsConfig, load_config
@@ -31,9 +32,11 @@ class Runtime:
     deps: AgentDeps
     ctx: ToolContext
 
-    def investigate(self, alert: Alert) -> IncidentState:
+    def investigate(
+        self, alert: Alert, on_state: Callable[[IncidentState], None] | None = None
+    ) -> IncidentState:
         self.ctx.as_of = alert.as_of  # every tool window ends at the incident time
-        return run_incident(alert, self.deps)
+        return run_incident(alert, self.deps, on_state)
 
 
 def build_fix_env(cfg: AgentsConfig) -> FixEnv:
