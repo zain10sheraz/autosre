@@ -39,6 +39,10 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(out)
 
 
+# Where the console runs in development (npm run dev uses 3001, `next start` too).
+DEFAULT_CORS = "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000"
+
+
 def make_app() -> FastAPI:
     load_dotenv(ROOT / ".env")
     handler = logging.StreamHandler()
@@ -92,7 +96,7 @@ def make_app() -> FastAPI:
         login=login,
         cors_origins=[
             o.strip()
-            for o in os.environ.get("AUTOSRE_CORS_ORIGINS", "http://localhost:3000").split(",")
+            for o in (os.environ.get("AUTOSRE_CORS_ORIGINS") or DEFAULT_CORS).split(",")
             if o.strip()
         ],
     )
