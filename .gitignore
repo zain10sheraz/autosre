@@ -39,3 +39,5 @@ bench/runs/
 # chaos engine's production checkout (its own git repo) and deploy log
 chaos/workdir/
 mlflow.db
+bench/results/runs/
+bench/work/

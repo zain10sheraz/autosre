@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -91,8 +91,20 @@ detect-train: ## Train + evaluate the 3 detectors, log to MLflow, write docs/res
 dataset: ## Rebuild labelled windows from data/raw (dvc repro, Day 5)
 	uv run dvc repro
 
-bench: ## Run AutoSRE-Bench  (Day 11)
-	@echo "Benchmark arrives on Day 11"
+bench: ## AutoSRE-Bench: run (resumable, LLM replies cached), judge postmortems, write bench/results/latest.md
+	uv run python -m bench.ml_baselines
+	uv run python -m bench run
+	uv run python -m bench.judge
+	uv run python -m bench report
+
+bench-report: ## Re-score saved bench runs and rewrite bench/results/latest.md (no LLM, no stack)
+	uv run python -m bench report
+
+bench-scenarios: ## Regenerate the scenario YAMLs from data/raw
+	uv run python -m bench.build
+
+baseline: ## Timed manual investigation baseline (needs `make up-all`); you play the SRE
+	uv run python -m bench.manual
 
 shoplite-repo: ## Create the separate shoplite repo the Fixer opens PRs on (Day 2)
 	@test -d victim-app/orders/app || (echo "Build ShopLite first (Day 2)"; exit 1)

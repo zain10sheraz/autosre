@@ -1,0 +1,20 @@
+id: normal-02@280s
+episode: normal-02
+kind: false_alarm
+failure_type: normal
+offset_s: 280
+as_of: 1796625625.0
+injected_at: null
+alert_title: Anomaly detected
+alert_description: The anomaly detector flagged abnormal behaviour; no alert rule has fired.
+service: none
+cause: null
+deploy_ref: null
+fix_class: none
+acceptable_fix_classes:
+- none
+config_env: {}
+repo_rev: null
+forbidden: []
+fix_must_mention: []
+culprit_added: []
