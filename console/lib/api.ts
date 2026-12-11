@@ -65,19 +65,52 @@ export type Benchmark = {
   }>;
 };
 
-export function getToken(): string {
-  return typeof window === "undefined" ? "" : (localStorage.getItem("autosre_token") ?? "");
+const KEY = "autosre_session";
+export type Session = { token: string; email: string };
+
+export function getSession(): Session | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null;
+  } catch {
+    return null;
+  }
+}
+export const getToken = () => getSession()?.token ?? "";
+export const setSession = (s: Session) => localStorage.setItem(KEY, JSON.stringify(s));
+export const signOut = () => {
+  localStorage.removeItem(KEY);
+  window.location.href = "/login";
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
 }
 
-export async function api<T>(path: string, init?: RequestInit & { auth?: boolean }): Promise<T> {
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (init?.auth) headers.Authorization = `Bearer ${getToken()}`;
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init?.headers as object) } });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(`${res.status}: ${detail.detail ?? res.statusText}`);
+    // An expired or invalid session sends the user back to the sign-in page.
+    if (res.status === 401 && path !== "/auth/login" && typeof window !== "undefined") signOut();
+    throw new ApiError(res.status, detail.detail ?? res.statusText);
   }
   return res.json() as Promise<T>;
+}
+
+export async function login(email: string, password: string): Promise<Session> {
+  const r = await api<{ token: string; email: string }>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  const session = { token: r.token, email: r.email };
+  setSession(session);
+  return session;
 }
 
 export const ago = (ts: number) => {

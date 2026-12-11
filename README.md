@@ -51,7 +51,7 @@ flowchart LR
 | `chaos/` | 6 failure injectors (memory leak, bad config, DB pool, slow query, buggy commit, dependency latency) with ground-truth JSON |
 | `ml/` | Isolation Forest + LSTM autoencoder, Drain3 log patterns, dependency graph and ranker, MLflow tracking, DVC dataset |
 | `agents/` | Triage, Investigator (read-only Pydantic tools), Fixer (rollback / config / code patch, tested in a no-network container), Reviewer, postmortem, incident memory |
-| `api/`, `console/` | FastAPI control plane (bearer token for writes, audit trail) and a Next.js console with a live agent trace over SSE |
+| `api/`, `console/` | FastAPI control plane (email + password sign-in with signed expiring sessions, audit trail) and a Next.js console: landing page, login, and a protected dashboard with a live agent trace over SSE |
 | `bench/` | AutoSRE-Bench: scenarios, replay, runner, scorer, ML-only baseline, postmortem judge, CI smoke gate |
 | `deploy/`, `observability/` | Helm chart, Grafana dashboards as code, Prometheus rules |
 
@@ -65,7 +65,7 @@ flowchart LR
 ## Quick start
 
 ```bash
-cp .env.example .env            # add GEMINI_API_KEY / GROQ_API_KEY; set AUTOSRE_API_TOKEN
+cp .env.example .env            # add GEMINI_API_KEY / GROQ_API_KEY; set AUTOSRE_API_TOKEN, AUTOSRE_ADMIN_EMAIL, AUTOSRE_ADMIN_PASSWORD
 uv sync
 make up-app && make up-obs      # ShopLite + Prometheus/Loki/Grafana
 make chaos TYPE=buggy_commit    # break it on purpose  (make chaos-revert to undo)
