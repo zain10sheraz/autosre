@@ -119,7 +119,7 @@ def write_report() -> str:
     scores = load_scores()
     summary = summarise(scores)
     scenarios = load_scenarios()
-    kinds = defaultdict(int)
+    kinds: dict[str, int] = defaultdict(int)
     for s in scenarios:
         kinds[s.kind] += 1
     order = [c for c in ("llm_only", "hybrid", "hybrid_memory") if c in summary]
@@ -138,14 +138,13 @@ def write_report() -> str:
     ]
     rows = []
     if ml:
-        rows.append(
-            [LABELS["ml_only"], ci(ml["top1"][0], ml["top1"][1]), "-", "-", "-", "-", "-", "-", "-"]
-        )
+        rows.append([LABELS["ml_only"], f"{ml['n']}", ci(ml["top1"][0], ml["top1"][1])] + ["-"] * 7)
     for c in order:
         m = summary[c]
         rows.append(
             [
                 LABELS[c],
+                f"{m['runs'] - m['infra_errors']}/{m['runs']}",
                 ci(*m["rca_top1"]),
                 ci(*m["fix_correct"]),
                 ci(*m["resolved"]),
@@ -158,10 +157,20 @@ def write_report() -> str:
                 f"{m['infra_errors']}",
             ]
         )
+    broken = {c: summary[c]["infra_errors"] for c in order if summary[c]["infra_errors"]}
+    if broken:
+        lines += [
+            "> **INCOMPLETE.** Some runs ended because the free-tier LLM providers refused "
+            f"requests (quota / rate limit): {broken}. They are excluded, not counted as "
+            "agent failures. Rates for a condition with few valid runs mean little; re-run "
+            "`make bench` when the quotas have reset to fill them in.",
+            "",
+        ]
     lines.append(
         table(
             [
                 "Condition",
+                "Valid runs",
                 "RCA top-1 (service)",
                 "Correct fix ready",
                 "Auto-resolved",

@@ -26,7 +26,7 @@ STEPS, STEP_S = 12, 5
 SCAN_S = 10
 
 
-def window(prom: ReplayProm, names: list[str], t: float) -> np.ndarray:  # type: ignore[type-arg]
+def window(prom: ReplayProm, names: list[str], t: float) -> np.ndarray:
     """(12, series) ending at t, holding the last value over gaps (as the live API does)."""
     grid = t - STEP_S * np.arange(STEPS - 1, -1, -1, dtype=float)
     out = np.zeros((STEPS, len(names)), dtype=np.float32)
