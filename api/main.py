@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import secrets
 import threading
 import time
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from agents.state import Alert, IncidentState
 from agents.wiring import Runtime, build_fix_env, build_runtime
 from api.actions import DockerExecutor
 from api.app import create_app
+from api.auth import LoginConfig
 from api.store import build_store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +73,14 @@ def make_app() -> FastAPI:
         demo = ChaosDemo(build_engine())
 
     executor = DockerExecutor(build_fix_env(cfg).publisher, ROOT, cfg.tools.services)
+    email, password = (
+        os.environ.get("AUTOSRE_ADMIN_EMAIL"),
+        os.environ.get("AUTOSRE_ADMIN_PASSWORD"),
+    )
+    secret = os.environ.get("AUTOSRE_SESSION_SECRET")
+    login = None
+    if email and password:
+        login = LoginConfig(email, password, secret.encode() if secret else secrets.token_bytes(32))
     return create_app(
         build_store(postgres_dsn()),
         investigate,
@@ -79,6 +89,7 @@ def make_app() -> FastAPI:
         token=os.environ.get("AUTOSRE_API_TOKEN") or None,
         default_alert=default_alert,
         demo=demo,
+        login=login,
         cors_origins=[
             o.strip()
             for o in os.environ.get("AUTOSRE_CORS_ORIGINS", "http://localhost:3000").split(",")

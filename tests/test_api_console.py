@@ -139,3 +139,55 @@ def test_demo_controls_need_the_token_and_are_off_by_default() -> None:
     }
     assert on.post("/demo/inject", json={"type": "memory_leak"}, headers=AUTH).status_code == 409
     assert on.post("/demo/revert", headers=AUTH).json() == {"message": "reverted"}
+
+
+# ------------------------------------------------------------------------------- sign-in
+
+from api.auth import LoginConfig  # noqa: E402
+
+
+def login_client(**kw: object) -> TestClient:
+    cfg = LoginConfig("zain@example.com", "correct horse", secret=b"k" * 32, **kw)  # type: ignore[arg-type]
+    store = InMemoryIncidentStore()
+    store.save(IncidentRow(id="inc-1", run_status="done", state=make_state()))
+    return TestClient(
+        create_app(store, lambda a: make_state(), FakeExecutor(), SERVICES, token=None, login=cfg)
+    )
+
+
+def test_login_flow_protects_reads_and_writes() -> None:
+    c = login_client()
+    assert c.get("/health").status_code == 200  # health stays open for probes
+    assert c.get("/incidents").status_code == 401
+    assert c.post("/incidents", json={"title": "x"}).status_code == 401
+    bad = c.post("/auth/login", json={"email": "zain@example.com", "password": "nope"})
+    assert bad.status_code == 401
+    assert (
+        c.post(
+            "/auth/login", json={"email": "other@x.com", "password": "correct horse"}
+        ).status_code
+        == 401
+    )
+    ok = c.post("/auth/login", json={"email": "ZAIN@example.com", "password": "correct horse"})
+    assert ok.status_code == 200
+    h = {"Authorization": f"Bearer {ok.json()['token']}"}
+    assert c.get("/incidents", headers=h).status_code == 200
+    assert c.get("/auth/me", headers=h).json()["email"] == "zain@example.com"
+    assert c.get("/auth/me").status_code == 401
+
+
+def test_session_token_works_for_sse_query_param_but_not_tampered_or_expired() -> None:
+    cfg = LoginConfig("a@b.c", "pw", secret=b"s" * 32, ttl_seconds=60)
+    tok = cfg.issue("a@b.c", now=1000.0)
+    assert cfg.verify(tok, now=1010.0) == "a@b.c"
+    assert cfg.verify(tok, now=1061.0) is None  # expired
+    assert cfg.verify(tok[:-2] + "00", now=1010.0) is None  # tampered signature
+    assert cfg.verify("garbage", now=1010.0) is None
+    other = LoginConfig("a@b.c", "pw", secret=b"t" * 32)
+    assert other.verify(tok, now=1010.0) is None  # signed with a different secret
+    c = login_client()
+    good = c.post(
+        "/auth/login", json={"email": "zain@example.com", "password": "correct horse"}
+    ).json()["token"]
+    assert c.get("/incidents/inc-1/events").status_code == 401
+    assert c.get(f"/incidents/inc-1/events?token={good}").status_code == 200
