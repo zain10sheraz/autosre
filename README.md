@@ -18,7 +18,7 @@ AutoSRE pairs classic ML (metric anomaly detection, log-pattern mining, causal r
 
 What the numbers say, honestly:
 - At naming the guilty **service**, the ML ranker alone is as good as or better than the hybrid. The LLM's value is the **fix, the explanation, the postmortem and the guardrailed behaviour**, not a better root cause.
-- The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. Pure LLM did better there in the 4 runs that completed (4/6 of 6 valid runs, tiny sample).
+- The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. The LLM-only runs on `slow_query` that finished were 2/2 correct, far too few to conclude anything.
 - Intervals are wide (43 scenarios, 3 episodes per fault, early and late alerts are correlated); `bench/results/latest.md` prints 95% intervals and flags incomplete conditions.
 - The LLM-only ablation and the manual MTTR baseline are not finished yet (free-tier quotas; the baseline is a timed human run, `make baseline`). Nothing here is extrapolated.
 
