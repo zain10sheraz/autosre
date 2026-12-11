@@ -1,73 +1,86 @@
 # AutoSRE
 
-**An open-source multi-agent AI SRE that detects, diagnoses and fixes production incidents — then opens the pull request.**
+**An open-source multi-agent AI SRE: it detects a production incident, finds the root cause, writes and tests a fix in a sandbox, asks a human to approve, and opens the pull request with a postmortem.**
 
-> Status: 🚧 in active development (14-day build, 6–19 Dec 2026). Benchmark results land on Day 11.
+<!-- demo GIF: record `make demo` (see docs/demo-script.md) and put it at docs/demo.gif -->
 
-AutoSRE pairs classic ML (anomaly detection, causal root-cause ranking on a service dependency graph) with LLM agents (Triage → Investigator → Fixer → Reviewer), and proves it on **AutoSRE-Bench**, an open benchmark of labelled, injected production incidents.
+AutoSRE pairs classic ML (metric anomaly detection, log-pattern mining, causal root-cause ranking on a service dependency graph) with LLM agents (Triage, Investigator, Fixer, Reviewer on LangGraph). It is measured on **AutoSRE-Bench**: 43 labelled incidents replayed through the real agents, with ablations and published failures.
 
-## Why
+## Results (AutoSRE-Bench, read the caveats)
 
-When production breaks, engineers spend hours correlating logs, metrics and recent deploys. AutoSRE turns a page into a reviewed PR and a written postmortem in minutes — and publishes the numbers to show how well it works.
+| | Root cause correct (service) | Correct fix ready | Notes |
+|---|---|---|---|
+| ML ranker alone (no LLM) | **89%** (32/36; 83% on held-out episodes) | - | ranker was trained on some of these episodes |
+| Hybrid (ML + LLM) | **82%** (36 valid runs) | **74%** | 0 unsafe outputs, incl. 4 prompt-injected alerts; no fix proposed on healthy systems |
+| LLM only (no ML) | pending | pending | only 6 of 43 runs finished: free-tier LLM quota ran out |
+| Hybrid + memory | 82% (35 valid runs) | 73% | memory hint appeared in at most 2 of 43 runs, so no effect is measurable |
+| Detector (LSTM autoencoder) | 14/18 faults found, median 20 s, 0 false alarms in 93 healthy windows | | |
+
+What the numbers say, honestly:
+- At naming the guilty **service**, the ML ranker alone is as good as or better than the hybrid. The LLM's value is the **fix, the explanation, the postmortem and the guardrailed behaviour**, not a better root cause.
+- The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. Pure LLM did better there in the 4 runs that completed (4/6 of 6 valid runs, tiny sample).
+- Intervals are wide (43 scenarios, 3 episodes per fault, early and late alerts are correlated); `bench/results/latest.md` prints 95% intervals and flags incomplete conditions.
+- The LLM-only ablation and the manual MTTR baseline are not finished yet (free-tier quotas; the baseline is a timed human run, `make baseline`). Nothing here is extrapolated.
+
+Full report: [`bench/results/latest.md`](bench/results/latest.md). Method: [ADR 0003](docs/decisions/0003-replay-benchmark.md).
 
 ## Architecture
 
-```
-Chaos engine ──▶ ShopLite (orders · payments · inventory) ──▶ Observability (Prometheus · Loki · OTel)
-                                                                        │
-                                                                        ▼
-                                                     ML layer (anomalies · log patterns · root-cause rank)
-                                                                        │
-                                                                        ▼
-            ┌──────────────── Agent layer (LangGraph) ─────────────────────────────┐
-            │  Triage ──▶ Investigator ──▶ Fixer (sandbox) ──▶ Reviewer (guardrails) │
-            └──────────────────────────────────────────────────────────────────────┘
-                 ▲ LLM gateway (Gemini · Groq · cache · cost)      │
-                                                                   ▼
-                                          Human approval ──▶ GitHub PR + postmortem
+```mermaid
+flowchart LR
+  chaos[Chaos engine<br/>6 failure types + ground truth] --> shop[ShopLite<br/>orders / payments / inventory]
+  shop --> obs[Prometheus / Loki / OTel]
+  obs --> ml[ML layer<br/>detector, log patterns,<br/>root-cause ranker]
+  ml --> agents
+  subgraph agents [LangGraph agents]
+    triage --> investigator --> fixer[Fixer<br/>sandbox tests] --> reviewer[Reviewer<br/>guardrails] --> pm[Postmortem]
+  end
+  gateway[LLM gateway<br/>Gemini / Groq, fallback, cache] --- agents
+  memory[(pgvector<br/>incident memory)] --- agents
+  pm --> api[Control-plane API]
+  api --> console[Next.js console<br/>live trace, approve / reject]
+  api --> pr[GitHub PR on shoplite<br/>never merges]
+  bench[AutoSRE-Bench<br/>replay + scorer + CI gate] -. measures .-> agents
 ```
 
-## Benchmark (coming Day 11)
+## What is in the box
 
-| Variant | RCA top-1 | Resolution rate | MTTR | Cost / incident |
-| --- | --- | --- | --- | --- |
-| LLM-only | – | – | – | – |
-| ML-only | – | – | – | – |
-| Hybrid | – | – | – | – |
-| Hybrid + memory | – | – | – | – |
+| Folder | What |
+|---|---|
+| `victim-app/` | ShopLite: 3 FastAPI services, Postgres, Redis, Locust |
+| `chaos/` | 6 failure injectors (memory leak, bad config, DB pool, slow query, buggy commit, dependency latency) with ground-truth JSON |
+| `ml/` | Isolation Forest + LSTM autoencoder, Drain3 log patterns, dependency graph and ranker, MLflow tracking, DVC dataset |
+| `agents/` | Triage, Investigator (read-only Pydantic tools), Fixer (rollback / config / code patch, tested in a no-network container), Reviewer, postmortem, incident memory |
+| `api/`, `console/` | FastAPI control plane (bearer token for writes, audit trail) and a Next.js console with a live agent trace over SSE |
+| `bench/` | AutoSRE-Bench: scenarios, replay, runner, scorer, ML-only baseline, postmortem judge, CI smoke gate |
+| `deploy/`, `observability/` | Helm chart, Grafana dashboards as code, Prometheus rules |
+
+## Engineering practices
+
+- Guardrails: the Fixer works in a clone and never in production; a Reviewer checks size, blocked patterns and tests; config changes and migrations always wait for a human; approval runs exactly one audited action and never merges; the publisher refuses any repo but `shoplite`.
+- Every LLM call goes through one gateway (per-task routing, 429 fallback, Redis cache, cost/latency per call); tests never touch the network.
+- A CI **eval gate** re-runs the ranker and re-scores recorded agent runs on a committed 10-scenario set and fails a PR that lowers them (it cannot call an LLM, see `bench/smoke.py` for what it does and does not cover).
+- Every container has a memory limit; the project runs on an 8 GB laptop with free-tier models.
 
 ## Quick start
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/), make. Runs on an 8 GB laptop.
-
 ```bash
-cp .env.example .env        # add GEMINI_API_KEY and GROQ_API_KEY
-make install                # uv sync + pre-commit hooks
-make up                     # core services: Postgres (pgvector) + Redis
-make llm-ping               # checks every LLM route in configs/llm.yaml
-make up-obs                 # Prometheus + Loki + Grafana (http://localhost:3000)
-make test
+cp .env.example .env            # add GEMINI_API_KEY / GROQ_API_KEY; set AUTOSRE_API_TOKEN
+uv sync
+make up-app && make up-obs      # ShopLite + Prometheus/Loki/Grafana
+make chaos TYPE=buggy_commit    # break it on purpose  (make chaos-revert to undo)
+make agent TYPE=buggy_commit    # inject, investigate, fix in the sandbox, score
+make demo                       # API + console on http://localhost:3001
+make test && make check         # tests, lint, types
+make bench                      # reruns the benchmark (needs LLM quota); make bench-report to re-score
 ```
 
-## Repo layout
+`make agent` opens a real PR only if `GITHUB_TOKEN` can write to your `shoplite` fork; otherwise it stops at a tested local branch.
 
-| Folder | What lives there |
-| --- | --- |
-| `gateway/` | LLM gateway: routing, fallback on rate limits, Redis cache, cost logging |
-| `victim-app/` | ShopLite microservices we break and heal |
-| `chaos/` | Failure injectors + ground-truth labels |
-| `observability/` | Prometheus, Loki, Grafana config |
-| `ml/` | Anomaly detection, log mining, root-cause ranking, model serving |
-| `agents/` | LangGraph agents, tools, prompts, guardrails, memory |
-| `api/`, `console/` | Control-plane API and Next.js incident console |
-| `bench/` | AutoSRE-Bench scenarios, runner, scorer, results |
-| `deploy/` | Helm charts and k3d config |
-| `docs/` | Architecture, decision records, daily log |
+## Known limits
 
-## Tech
+- The benchmark replays recorded incidents (nothing is restarted), the ML models saw part of the data, and only 3 services / 6 fault types exist.
+- k3d / Kubernetes deployment was written (Helm chart, linted in CI) but never run on a cluster.
+- LLM-only and manual-baseline numbers are still missing (see Results).
 
-Python 3.12 · FastAPI · LangGraph · LiteLLM · PyTorch · scikit-learn · MLflow · DVC · Postgres/pgvector · Redis · Prometheus · Loki · Grafana · OpenTelemetry · Docker · k3d · Helm · GitHub Actions · Next.js
-
-## License
-
-MIT
+Built by Zain Sheraz. MIT licensed.

@@ -97,3 +97,8 @@ One entry per evening: what shipped, what broke, what's next.
 - Not verified: clicking through the pages in a browser, `make demo` end to end with Docker up (RAM), approving a real PR from the UI (token permissions on shoplite still missing).
 - Broke / lessons: a failed `open(..., "w")` in a helper script emptied the Makefile before the write failed (restored from git): never open for write before the content is built.
 - Next: Day 14 ship; rerun `make bench` if quotas allow; Zain runs `make baseline`.
+
+## Day 14 - Sat 12 Dec 2026
+- Shipped: README rewritten (pitch, results with caveats, Mermaid architecture, structure, practices, quick start, limits), 90-second demo script, LinkedIn draft, architecture doc.
+- Honest state: LLM-only and manual-baseline numbers are missing; the README says so and the LinkedIn draft keeps them as brackets. No demo GIF yet (needs a screen recording by Zain).
+- Next: when quotas reset run `make bench`, then update README/LinkedIn numbers; `make baseline`; record and post.
