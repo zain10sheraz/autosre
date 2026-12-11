@@ -1,0 +1,67 @@
+{
+ "scenario": "db_pool_exhaustion-01@105s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 161.0,
+ "error": null,
+ "state": {
+  "status": "needs_approval",
+  "steps": 4,
+  "diagnosis": {
+   "root_cause_service": "orders",
+   "summary": "A recent config change (config-c2f582d) reduced the orders service PostgreSQL connection pool size to 1, causing immediate pool exhaustion and 5xx errors.",
+   "mechanism": "Setting ORDERS_DB_POOL_SIZE to 1 with no overflow and a tiny timeout means only a single database connection can be active at once. Concurrent requests fail to acquire a connection immediately, resulting in pool exhaustion and failing orders.",
+   "evidence": [
+    "Recent config change config-c2f582d for orders service [t1]",
+    "Config overrides show ORDERS_DB_POOL_SIZE=1 and ORDERS_DB_POOL_TIMEOUT_S=0.5 [t2]"
+   ],
+   "fix_class": "config_change",
+   "confidence": 1.0,
+   "suspected_change_ref": "config-c2f582d"
+  },
+  "review": {
+   "verdict": "escalate",
+   "reasons": [
+    "action_policy: change_config needs human approval"
+   ],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": false,
+     "detail": "change_config needs human approval"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 7,
+   "cached_calls": 0,
+   "prompt_tokens": 13012,
+   "completion_tokens": 1963,
+   "cost_usd": 0.0015446,
+   "llm_latency_ms": 41129
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "config_change",
+    "service": "orders",
+    "description": "A recent config change (config-c2f582d) reduced the orders service PostgreSQL connection pool size to 1, causing immediate pool exhaustion and 5xx errors.",
+    "ref": "config-c2f582d",
+    "edits": []
+   },
+   "diff": "",
+   "error": null,
+   "tests": {
+    "ran": null,
+    "passed": null
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

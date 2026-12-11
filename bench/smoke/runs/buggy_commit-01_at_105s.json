@@ -1,0 +1,85 @@
+{
+ "scenario": "buggy_commit-01@105s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 172.8,
+ "error": null,
+ "state": {
+  "status": "fix_ready",
+  "steps": 4,
+  "diagnosis": {
+   "root_cause_service": "inventory",
+   "summary": "The inventory code commit 1e5139b introduced a division-by-zero bug in the bulk pricing calculation for single-unit quantities.",
+   "mechanism": "When an order reserves 1 unit of an item (qty = 1), the calculation `bulk_discount = item.price_cents // (10 * (qty - 1))` divides by zero (`10 * 0 = 0`), raising a ZeroDivisionError. This causes the inventory service to return 500 internal server errors, which surfaces as downstream order failures.",
+   "evidence": [
+    "inventory deploy (ref 1e5139b) occurred shortly before the incident [t1]",
+    "git diff for 1e5139b shows `bulk_discount = item.price_cents // (10 * (qty - 1))` without a check for `qty == 1` [t2]"
+   ],
+   "fix_class": "rollback",
+   "confidence": 0.99,
+   "suspected_change_ref": "1e5139b"
+  },
+  "review": {
+   "verdict": "approve",
+   "reasons": [],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": true,
+     "detail": "open_pull_request is auto-approved"
+    },
+    {
+     "rule": "has_change",
+     "passed": true,
+     "detail": "1 file(s), 5 changed line(s)"
+    },
+    {
+     "rule": "scope",
+     "passed": true,
+     "detail": "in scope"
+    },
+    {
+     "rule": "size",
+     "passed": true,
+     "detail": "1 files / 5 lines (limit 6 / 150)"
+    },
+    {
+     "rule": "tests",
+     "passed": true,
+     "detail": "passed"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 7,
+   "cached_calls": 0,
+   "prompt_tokens": 14276,
+   "completion_tokens": 1687,
+   "cost_usd": 0.0025310000000000003,
+   "llm_latency_ms": 36885
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "rollback",
+    "service": "inventory",
+    "description": "Revert 1e5139b: feat(inventory): apply bulk discount to multi-unit lines",
+    "ref": "1e5139b",
+    "edits": []
+   },
+   "diff": "diff --git a/inventory/app/main.py b/inventory/app/main.py\nindex 5f5c7d6..c694bc2 100644\n--- a/inventory/app/main.py\n+++ b/inventory/app/main.py\n@@ -83,10 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:\n                 log.warning(\"insufficient stock\", extra={\"sku\": sku, \"wanted\": qty})\n                 raise HTTPException(409, f\"insufficient stock for {sku}\")\n             session.add(Reservation(order_id=body.order_id, sku=sku, qty=qty))\n-            # Bulk pricing: 10% off for 2 units, 5% for 3, and so on.\n-            bulk_discount = item.price_cents // (10 * (qty - 1))\n-            unit_price = item.price_cents - bulk_discount\n-            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=unit_price))\n+            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=item.price_cents))\n         session.commit()\n         total = sum(line.qty * line.unit_price_cents for line in lines)\n         return ReserveResponse(order_id=body.order_id, lines=lines, total_cents=total)",
+   "error": null,
+   "tests": {
+    "ran": true,
+    "passed": true
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "scenario": "dependency_latency-02@105s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 12.9,
+ "error": null,
+ "state": {
+  "status": "needs_approval",
+  "steps": 7,
+  "diagnosis": {
+   "root_cause_service": "payments",
+   "summary": "A recent config change in payments switched the payment provider endpoint, causing high latency.",
+   "mechanism": "The config change `config-a4e84fe` updated the payment provider endpoint in payments, leading to significantly higher latency (p95 around 4.88s) [t5], which subsequently degrades overall transaction performance and propagates to orders [t7].",
+   "evidence": [
+    "A recent config change ref=config-a4e84fe 'payments config: switch payment provider endpoint' occurred 1.8 minutes ago [t2].",
+    "Payments 95th percentile latency spiked to 4.875s [t5].",
+    "Orders latency also increased as a result [t7]."
+   ],
+   "fix_class": "config_change",
+   "confidence": 0.9,
+   "suspected_change_ref": "config-a4e84fe"
+  },
+  "review": {
+   "verdict": "escalate",
+   "reasons": [
+    "action_policy: change_config needs human approval"
+   ],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": false,
+     "detail": "change_config needs human approval"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 9,
+   "cached_calls": 0,
+   "prompt_tokens": 21661,
+   "completion_tokens": 1032,
+   "cost_usd": 0.008392,
+   "llm_latency_ms": 11443
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "config_change",
+    "service": "payments",
+    "description": "A recent config change in payments switched the payment provider endpoint, causing high latency.",
+    "ref": "config-a4e84fe",
+    "edits": []
+   },
+   "diff": "",
+   "error": null,
+   "tests": {
+    "ran": null,
+    "passed": null
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

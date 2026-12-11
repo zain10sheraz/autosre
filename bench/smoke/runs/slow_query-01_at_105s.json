@@ -1,0 +1,36 @@
+{
+ "scenario": "slow_query-01@105s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 25.3,
+ "error": null,
+ "state": {
+  "status": "diagnosed",
+  "steps": 8,
+  "diagnosis": {
+   "root_cause_service": "unknown",
+   "summary": "No actual errors or significant performance degradation were observed in metrics or logs; the anomaly detector flagged normal variance.",
+   "mechanism": "The anomaly detector triggered on minor telemetry fluctuations, but metrics show normal database pool utilization and no 5xx errors.",
+   "evidence": [
+    "query_metrics showed db_pool_utilisation at 0 [t5]",
+    "search_logs showed normal requests and responses with no error logs [t6]"
+   ],
+   "fix_class": "none",
+   "confidence": 0.2,
+   "suspected_change_ref": null
+  },
+  "review": null,
+  "usage": {
+   "llm_calls": 10,
+   "cached_calls": 0,
+   "prompt_tokens": 27374,
+   "completion_tokens": 1021,
+   "cost_usd": 0.00908892,
+   "llm_latency_ms": 20836
+  },
+  "error": null,
+  "fix": null,
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

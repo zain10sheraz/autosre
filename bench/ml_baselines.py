@@ -12,13 +12,14 @@ from __future__ import annotations
 import json
 import os
 import statistics as st
+from pathlib import Path
 
 import numpy as np
 
 from agents.tools.backends import DeployLog, RankBackend
 from bench.replay import ReplayProm
 from bench.runner import RESULTS
-from bench.scenario import ROOT, load_scenarios
+from bench.scenario import ROOT, Scenario, load_scenarios
 from ml.dataset.config import load_config as load_dataset_config
 from ml.rca.config import load_config as load_rca_config
 
@@ -39,15 +40,23 @@ def window(prom: ReplayProm, names: list[str], t: float) -> np.ndarray:
     return np.nan_to_num(out)
 
 
-def ml_only() -> dict[str, object]:
+def ml_only(
+    scenarios: list[Scenario] | None = None,
+    *,
+    model_path: Path = ROOT / "data/processed/rca_model.json",
+    deploy_log: Path = ROOT / "chaos/workdir/deploys.jsonl",
+    episodes_dir: Path | None = None,
+) -> dict[str, object]:
+    """Rank the culprit for each incident scenario with the ranker alone (no LLM)."""
     cfg = load_dataset_config()
-    backend = RankBackend.load(ROOT / "data/processed/rca_model.json", load_rca_config(), cfg)
-    deploys = DeployLog(ROOT / "chaos/workdir/deploys.jsonl")
+    backend = RankBackend.load(model_path, load_rca_config(), cfg)
+    deploys = DeployLog(deploy_log)
     ranks: list[tuple[str, int]] = []
-    for s in load_scenarios():
+    for s in scenarios if scenarios is not None else load_scenarios():
         if s.kind != "incident":
             continue
-        prom = ReplayProm(s.episode_dir, cfg, s.as_of)
+        ep = episodes_dir / s.episode if episodes_dir else s.episode_dir
+        prom = ReplayProm(ep, cfg, s.as_of)
         order = [c.service for c in backend.rank(prom, deploys, s.as_of)]
         pos = order.index(s.service) + 1 if s.service in order else len(order) + 1
         ranks.append((s.id, pos))

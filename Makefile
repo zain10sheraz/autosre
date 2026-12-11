@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: bench-smoke bench-smoke-record bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -96,6 +96,12 @@ bench: ## AutoSRE-Bench: run (resumable, LLM replies cached), judge postmortems,
 	uv run python -m bench run
 	uv run python -m bench.judge
 	uv run python -m bench report
+
+bench-smoke: ## The CI eval gate (no LLM, no stack): fails if ranker or recorded agent runs regress
+	uv run python -m bench.smoke
+
+bench-smoke-record: ## Refresh the smoke fixtures and baseline from local data and saved runs
+	uv run python -m bench.smoke record
 
 bench-report: ## Re-score saved bench runs and rewrite bench/results/latest.md (no LLM, no stack)
 	uv run python -m bench report

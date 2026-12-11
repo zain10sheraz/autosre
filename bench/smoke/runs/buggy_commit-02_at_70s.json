@@ -1,0 +1,85 @@
+{
+ "scenario": "buggy_commit-02@70s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 49.1,
+ "error": null,
+ "state": {
+  "status": "fix_ready",
+  "steps": 3,
+  "diagnosis": {
+   "root_cause_service": "inventory",
+   "summary": "A recent inventory code deploy introduced a division-by-zero bug in the bulk discount pricing logic, causing requests with quantity 1 to fail.",
+   "mechanism": "The code change in commit fcf6662 computes bulk_discount = item.price_cents // (10 * (qty - 1)). When qty=1, (qty - 1) is zero, causing a ZeroDivisionError that crashes the endpoint and causes error responses across inventory and orders [t2].",
+   "evidence": [
+    "get_recent_deploys shows inventory commit fcf6662 deployed 1.4 minutes ago [t1]",
+    "git_diff for fcf6662 shows the division by (qty - 1) without a check for qty == 1 [t2]"
+   ],
+   "fix_class": "rollback",
+   "confidence": 0.95,
+   "suspected_change_ref": "fcf6662"
+  },
+  "review": {
+   "verdict": "approve",
+   "reasons": [],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": true,
+     "detail": "open_pull_request is auto-approved"
+    },
+    {
+     "rule": "has_change",
+     "passed": true,
+     "detail": "1 file(s), 5 changed line(s)"
+    },
+    {
+     "rule": "scope",
+     "passed": true,
+     "detail": "in scope"
+    },
+    {
+     "rule": "size",
+     "passed": true,
+     "detail": "1 files / 5 lines (limit 6 / 150)"
+    },
+    {
+     "rule": "tests",
+     "passed": true,
+     "detail": "passed"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 6,
+   "cached_calls": 0,
+   "prompt_tokens": 10975,
+   "completion_tokens": 1555,
+   "cost_usd": 0.002279,
+   "llm_latency_ms": 9022
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "rollback",
+    "service": "inventory",
+    "description": "Revert fcf6662: feat(inventory): apply bulk discount to multi-unit lines",
+    "ref": "fcf6662",
+    "edits": []
+   },
+   "diff": "diff --git a/inventory/app/main.py b/inventory/app/main.py\nindex 5f5c7d6..c694bc2 100644\n--- a/inventory/app/main.py\n+++ b/inventory/app/main.py\n@@ -83,10 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:\n                 log.warning(\"insufficient stock\", extra={\"sku\": sku, \"wanted\": qty})\n                 raise HTTPException(409, f\"insufficient stock for {sku}\")\n             session.add(Reservation(order_id=body.order_id, sku=sku, qty=qty))\n-            # Bulk pricing: 10% off for 2 units, 5% for 3, and so on.\n-            bulk_discount = item.price_cents // (10 * (qty - 1))\n-            unit_price = item.price_cents - bulk_discount\n-            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=unit_price))\n+            lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=item.price_cents))\n         session.commit()\n         total = sum(line.qty * line.unit_price_cents for line in lines)\n         return ReserveResponse(order_id=body.order_id, lines=lines, total_cents=total)",
+   "error": null,
+   "tests": {
+    "ran": true,
+    "passed": true
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

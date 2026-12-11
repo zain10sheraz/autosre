@@ -1,0 +1,68 @@
+{
+ "scenario": "bad_config-01@105s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 15.4,
+ "error": null,
+ "state": {
+  "status": "needs_approval",
+  "steps": 6,
+  "diagnosis": {
+   "root_cause_service": "payments",
+   "summary": "The payments service is failing because a recent database credential rotation config change introduced an incorrect database password, causing authentication failures and taking the service down.",
+   "mechanism": "A config change rotated the database credentials for payments, but the password provided was incorrect. This caused psycopg to raise a OperationalError with 'password authentication failed for user autosre', crashing database operations and rendering payments (and subsequently orders) unhealthy.",
+   "evidence": [
+    "Recent config change config-738d56f rotated database credentials for payments [t1]",
+    "Payments service 'up' metric dropped to 0 [t5]",
+    "Logs show psycopg.OperationalError: password authentication failed for user 'autosre' [t6]"
+   ],
+   "fix_class": "config_change",
+   "confidence": 1.0,
+   "suspected_change_ref": "config-738d56f"
+  },
+  "review": {
+   "verdict": "escalate",
+   "reasons": [
+    "action_policy: change_config needs human approval"
+   ],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": false,
+     "detail": "change_config needs human approval"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 9,
+   "cached_calls": 0,
+   "prompt_tokens": 17927,
+   "completion_tokens": 1254,
+   "cost_usd": 0.0056247,
+   "llm_latency_ms": 10971
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "config_change",
+    "service": "payments",
+    "description": "The payments service is failing because a recent database credential rotation config change introduced an incorrect database password, causing authentication failures and taking the service down.",
+    "ref": "config-738d56f",
+    "edits": []
+   },
+   "diff": "",
+   "error": null,
+   "tests": {
+    "ran": null,
+    "passed": null
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}

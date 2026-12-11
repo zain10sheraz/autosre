@@ -355,3 +355,21 @@ def test_provider_outage_is_an_infra_error_not_an_agent_failure() -> None:
     assert infra_failure({"error": "boom", "state": None}) == "boom"
     assert infra_failure({"error": None, "state": {"error": None}}) is None
     assert score_run(scenario(), {**run_with(rollback()), "state": down["state"]}).error
+
+
+def test_eval_gate_passes_on_baseline_and_fails_on_regression(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    import bench.smoke as smoke
+
+    fixtures = tmp_path / "smoke"
+    shutil.copytree(smoke.SMOKE, fixtures)
+    monkeypatch.setattr(smoke, "SMOKE", fixtures)
+    assert smoke.check() == 0  # the committed fixtures match their own baseline
+    base = json.loads((fixtures / "baseline.json").read_text())
+    base["ml_top1"] = 1.0  # as if a better ranker had been recorded: today's ranker "regressed"
+    base["agent_service"] = 1.0
+    (fixtures / "baseline.json").write_text(json.dumps(base))
+    assert smoke.check() == 1

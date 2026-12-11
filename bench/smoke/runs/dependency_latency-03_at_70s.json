@@ -1,0 +1,68 @@
+{
+ "scenario": "dependency_latency-03@70s",
+ "condition": "hybrid",
+ "repeat": 0,
+ "wall_s": 62.3,
+ "error": null,
+ "state": {
+  "status": "needs_approval",
+  "steps": 5,
+  "diagnosis": {
+   "root_cause_service": "payments",
+   "summary": "Payments service latency spiked and it shut down due to a recent config change.",
+   "mechanism": "The recent payments config change (config-a4e84fe) caused connection or lookup issues in payments, leading to timeouts, high latency, and eventual server shutdown, propagating errors to orders.",
+   "evidence": [
+    "payments latency_p95_s increased to 4.875s [t3]",
+    "payments logs show a server shutdown sequence [t4]",
+    "recent deploys show config-a4e84fe applied to payments [t1]"
+   ],
+   "fix_class": "config_change",
+   "confidence": 0.85,
+   "suspected_change_ref": "config-a4e84fe"
+  },
+  "review": {
+   "verdict": "escalate",
+   "reasons": [
+    "action_policy: change_config needs human approval"
+   ],
+   "findings": [
+    {
+     "rule": "blocked_patterns",
+     "passed": true,
+     "detail": "none"
+    },
+    {
+     "rule": "action_policy",
+     "passed": false,
+     "detail": "change_config needs human approval"
+    }
+   ]
+  },
+  "usage": {
+   "llm_calls": 8,
+   "cached_calls": 0,
+   "prompt_tokens": 18877,
+   "completion_tokens": 1920,
+   "cost_usd": 0.006294650000000001,
+   "llm_latency_ms": 57023
+  },
+  "error": null,
+  "fix": {
+   "plan": {
+    "kind": "config_change",
+    "service": "payments",
+    "description": "Payments service latency spiked and it shut down due to a recent config change.",
+    "ref": "config-a4e84fe",
+    "edits": []
+   },
+   "diff": "",
+   "error": null,
+   "tests": {
+    "ran": null,
+    "passed": null
+   }
+  },
+  "postmortem": true,
+  "memory_hint": null
+ }
+}
