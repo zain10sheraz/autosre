@@ -71,9 +71,12 @@ make up-app && make up-obs      # ShopLite + Prometheus/Loki/Grafana
 make chaos TYPE=buggy_commit    # break it on purpose  (make chaos-revert to undo)
 make agent TYPE=buggy_commit    # inject, investigate, fix in the sandbox, score
 make demo                       # API + console on http://localhost:3001
+make up-web && make seed-demo     # the same console as containers (API + console + Postgres)
 make test && make check         # tests, lint, types
 make bench                      # reruns the benchmark (needs LLM quota); make bench-report to re-score
 ```
+
+Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy.md).
 
 `make agent` opens a real PR only if `GITHUB_TOKEN` can write to your `shoplite` fork; otherwise it stops at a tested local branch.
 

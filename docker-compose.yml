@@ -155,6 +155,35 @@ services:
     volumes: ["./victim-app/loadgen:/mnt/locust:ro"]
     mem_limit: 256m
 
+  # --- AutoSRE itself (profile `web`): control-plane API + console ------------------------
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: autosre-api:dev
+    profiles: ["web"]
+    env_file: [.env]
+    environment:
+      AUTOSRE_CORS_ORIGINS: ${AUTOSRE_CORS_ORIGINS:-http://localhost:3001}
+      POSTGRES_HOST: postgres
+    ports: ["8000:8000"]
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  console:
+    build:
+      context: ./console
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    image: autosre-console:dev
+    profiles: ["web"]
+    ports: ["3001:3001"]
+    mem_limit: 256m
+    restart: unless-stopped
+    depends_on: [api]
+
 volumes:
   pgdata:
   redisdata:

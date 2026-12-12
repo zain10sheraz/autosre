@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: bench-smoke bench-smoke-record bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: seed-demo up-web bench-smoke bench-smoke-record bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -12,6 +12,12 @@ install: ## Install Python deps and git hooks
 
 up: ## Start core services (Postgres + Redis)
 	$(COMPOSE) --profile core up -d
+
+up-web: ## AutoSRE API + console as containers (http://localhost:3001)
+	docker compose --profile core --profile web up -d --build
+
+seed-demo: ## load 5 recorded demo incidents into the incident store
+	uv run python -m api.seed_demo
 
 up-app: ## Start core + ShopLite (orders, payments, inventory)
 	$(COMPOSE) --profile core --profile app up -d --build

@@ -1,0 +1,10 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+mlruns
+mlflow.db
+data
+.env
+bench/results
+chaos/workdir
