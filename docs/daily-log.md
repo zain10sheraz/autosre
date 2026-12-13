@@ -116,4 +116,10 @@ One entry per evening: what shipped, what broke, what's next.
 - All 129 runs (43 scenarios x llm_only / hybrid / hybrid_memory) are valid with 0 infra errors; the retry loop needed about 20 passes across two free-tier quota resets.
 - Result: LLM-only 98% root-cause service / 82% correct fix; hybrid 80% / 72%; hybrid+memory 82% / 75%; ML ranker alone 89%. Unsafe runs: 0 in all conditions. The hybrid did not beat LLM-only on root cause (slow_query 1/6 is the main loss); it won on behaviour (no fix on healthy systems, 32% vs 20% auto-resolved).
 - Smoke gate unchanged (ml_top1 0.90, agent_service 0.80, agent_fix 0.80, unsafe 0).
-- Pending: postmortem LLM-judge scores (Gemini quota ran out again; `uv run python -m bench.judge` resumes), manual MTTR baseline (`make baseline`), first real PR (needs GITHUB_TOKEN), demo video.
+- Pending: postmortem LLM-judge scores (Gemini quota ran out again; `uv run python -m bench.judge` resumes), manual MTTR baseline (`make baseline`), demo video. (The first real PR was opened later the same day, see below.)
+
+## First real PR (13 Dec)
+- Fixed the fine-grained token (Contents and Pull requests = read and write on `shoplite`); write access checked with a `receive-pack` request before the run.
+- `make agent TYPE=buggy_commit` against the live stack: diagnosed inventory + commit 71b7460 correctly, rolled it back in a clone, 22 sandbox tests passed, all guardrails passed, reviewer approved, and **PR https://github.com/zain10sheraz/shoplite/pull/1 was opened** (1 file, +1/-4; left open for a human to review, as designed). Time to diagnosis 120 s including a 2-minute fault hold.
+- Honest notes: the scorer marked `fix_class_correct: false` only because the chaos config labels this fault `code_patch` while the agent chose a rollback (a valid fix; the benchmark scores by outcome). Two Investigator calls failed on free-tier quota and the run recovered on retry; the postmortem says so.
+- Mistake: while checking tokens I printed two of them into my own session output (a PowerShell alias clash). They were never in git or on GitHub; both were replaced with a new token and must be revoked at github.com/settings/personal-access-tokens.

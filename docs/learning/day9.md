@@ -12,7 +12,7 @@
 **Verified live** (`make agent TYPE=buggy_commit`, a real injected fault): correct diagnosis (`204dab0`, `price_cents // (10 * (qty - 1))`), rollback branch created in the clone (1 file, 5 lines), 26 sandbox tests passed, all 6 guardrails passed, reviewer `approve`, stopped at a tested local branch because no GitHub token was configured yet.
 **The sandbox is a real signal:** at the buggy commit `test_reserve_decrements_stock_and_prices_lines` fails; after the revert all 26 pass (red → green).
 
-**Not verified yet:** the real PR on GitHub. The publisher is tested against a local bare git remote and a fake GitHub client (branches pushed, PR opened with the right head/base, token never in output), but not the real API. `code_patch` was only exercised with scripted LLM replies, not yet live.
+**Update, 13 Dec:** the real PR is now verified live (shoplite PR #1, a one-file revert, opened by `make agent TYPE=buggy_commit`). Earlier caveat: the real PR on GitHub. The publisher is tested against a local bare git remote and a fake GitHub client (branches pushed, PR opened with the right head/base, token never in output), but not the real API. `code_patch` was only exercised with scripted LLM replies, not yet live.
 
 **Trade-offs and honest caveats.**
 - `rollback` vs `code_patch` is ambiguous for a bad commit: the benchmark label says `code_patch`, the agent chose `rollback` (valid, and the faster mitigation). Day 11 will score by *outcome* (does the fix clear the fault?).

@@ -80,7 +80,7 @@ make bench                      # reruns the benchmark (needs LLM quota); make b
 
 Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy.md).
 
-`make agent` opens a real PR only if `GITHUB_TOKEN` can write to your `shoplite` fork; otherwise it stops at a tested local branch.
+`make agent` opens a real PR only if `GITHUB_TOKEN` can write to your `shoplite` fork; otherwise it stops at a tested local branch. Verified live on 13 Dec 2026: [shoplite PR #1](https://github.com/zain10sheraz/shoplite/pull/1) (a clean revert of the injected buggy commit, diagnosed, sandbox-tested and reviewed automatically).
 
 ## Known limits
 
