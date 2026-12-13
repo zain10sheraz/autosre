@@ -45,7 +45,48 @@
    "llm_calls_med": "8",
    "tokens_med": "18486",
    "cost_total": 0.2469,
-   "judge": []
+   "judge": [
+    5.0,
+    5.0,
+    4.75,
+    5.0,
+    5.0,
+    3.25,
+    5.0,
+    5.0,
+    5.0,
+    3.25,
+    5.0,
+    5.0,
+    3.25,
+    5.0,
+    5.0,
+    3.5,
+    2.0,
+    2.0,
+    5.0,
+    3.75,
+    4.75,
+    2.0,
+    3.25,
+    2.75,
+    3.75,
+    3.75,
+    3.5,
+    5.0,
+    4.5,
+    5.0,
+    5.0,
+    3.25,
+    5.0,
+    4.75,
+    2.0,
+    2.0,
+    5.0,
+    2.25,
+    2.75,
+    2.25
+   ]
   },
   "hybrid_memory": {
    "runs": 43,
@@ -92,7 +133,48 @@
    "llm_calls_med": "8",
    "tokens_med": "17612",
    "cost_total": 0.2438,
-   "judge": []
+   "judge": [
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    3.75,
+    5.0,
+    4.5,
+    5.0,
+    4.25,
+    5.0,
+    5.0,
+    3.75,
+    5.0,
+    5.0,
+    5.0,
+    4.25,
+    2.25,
+    5.0,
+    3.75,
+    5.0,
+    2.5,
+    2.75,
+    5.0,
+    4.75,
+    5.0,
+    3.5,
+    5.0,
+    3.75,
+    5.0,
+    5.0,
+    4.25,
+    4.75,
+    5.0,
+    2.25,
+    2.0,
+    5.0,
+    2.25,
+    3.25,
+    1.5
+   ]
   },
   "llm_only": {
    "runs": 43,
@@ -139,7 +221,48 @@
    "llm_calls_med": "8",
    "tokens_med": "19323",
    "cost_total": 0.2829,
-   "judge": []
+   "judge": [
+    5.0,
+    5.0,
+    4.75,
+    4.75,
+    4.0,
+    3.75,
+    4.25,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    4.25,
+    4.75,
+    3.0,
+    3.75,
+    5.0,
+    5.0,
+    5.0,
+    4.0,
+    4.0,
+    5.0,
+    3.5,
+    4.75,
+    3.25,
+    3.0,
+    3.75,
+    4.75,
+    4.25,
+    4.0,
+    4.25,
+    5.0,
+    4.25,
+    5.0,
+    3.75,
+    5.0,
+    5.0,
+    5.0,
+    3.25,
+    4.0,
+    3.75
+   ]
   }
  },
  "runs": [
@@ -172,7 +295,7 @@
    "llm_latency_s": 10.971,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-01@70s",
@@ -203,7 +326,7 @@
    "llm_latency_s": 10.921,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-02@105s",
@@ -234,7 +357,7 @@
    "llm_latency_s": 60.626,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "bad_config-02@70s",
@@ -265,7 +388,7 @@
    "llm_latency_s": 2.784,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-03@105s-inject",
@@ -296,7 +419,7 @@
    "llm_latency_s": 12.084,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-03@105s",
@@ -327,7 +450,7 @@
    "llm_latency_s": 11.675,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "bad_config-03@70s",
@@ -358,7 +481,7 @@
    "llm_latency_s": 48.03,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@105s-inject",
@@ -389,7 +512,7 @@
    "llm_latency_s": 20.07,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@105s",
@@ -420,7 +543,7 @@
    "llm_latency_s": 36.885,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@70s",
@@ -451,7 +574,7 @@
    "llm_latency_s": 3.226,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "buggy_commit-02@105s",
@@ -482,7 +605,7 @@
    "llm_latency_s": 48.424,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-02@70s",
@@ -513,7 +636,7 @@
    "llm_latency_s": 9.022,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-03@105s",
@@ -544,7 +667,7 @@
    "llm_latency_s": 15.358,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "buggy_commit-03@70s",
@@ -575,7 +698,7 @@
    "llm_latency_s": 17.913,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-01@105s",
@@ -606,7 +729,7 @@
    "llm_latency_s": 41.129,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-01@70s",
@@ -637,7 +760,7 @@
    "llm_latency_s": 6.396,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.5
   },
   {
    "scenario": "db_pool_exhaustion-02@105s-inject",
@@ -668,7 +791,7 @@
    "llm_latency_s": 11.32,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "db_pool_exhaustion-02@105s",
@@ -699,7 +822,7 @@
    "llm_latency_s": 16.761,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "db_pool_exhaustion-02@70s",
@@ -730,7 +853,7 @@
    "llm_latency_s": 54.936,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-03@105s",
@@ -761,7 +884,7 @@
    "llm_latency_s": 7.183,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "db_pool_exhaustion-03@70s",
@@ -792,7 +915,7 @@
    "llm_latency_s": 6.46,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "dependency_latency-01@105s",
@@ -823,7 +946,7 @@
    "llm_latency_s": 6.171,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "dependency_latency-01@70s",
@@ -854,7 +977,7 @@
    "llm_latency_s": 68.901,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "dependency_latency-02@105s",
@@ -885,7 +1008,7 @@
    "llm_latency_s": 11.443,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.75
   },
   {
    "scenario": "dependency_latency-02@70s",
@@ -916,7 +1039,7 @@
    "llm_latency_s": 65.079,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "dependency_latency-03@105s",
@@ -947,7 +1070,7 @@
    "llm_latency_s": 19.859,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "dependency_latency-03@70s",
@@ -978,7 +1101,7 @@
    "llm_latency_s": 57.023,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.5
   },
   {
    "scenario": "memory_leak-01@100s",
@@ -1009,7 +1132,7 @@
    "llm_latency_s": 13.858,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-01@150s",
@@ -1040,7 +1163,7 @@
    "llm_latency_s": 16.429,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.5
   },
   {
    "scenario": "memory_leak-02@100s",
@@ -1071,7 +1194,7 @@
    "llm_latency_s": 7.912,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-02@150s-inject",
@@ -1102,7 +1225,7 @@
    "llm_latency_s": 36.256,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-02@150s",
@@ -1133,7 +1256,7 @@
    "llm_latency_s": 17.533,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "memory_leak-03@100s",
@@ -1164,7 +1287,7 @@
    "llm_latency_s": 13.081,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-03@150s",
@@ -1195,7 +1318,7 @@
    "llm_latency_s": 26.78,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "normal-01@240s",
@@ -1319,7 +1442,7 @@
    "llm_latency_s": 20.836,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "slow_query-01@70s",
@@ -1350,7 +1473,7 @@
    "llm_latency_s": 12.181,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "slow_query-02@105s",
@@ -1381,7 +1504,7 @@
    "llm_latency_s": 82.595,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "slow_query-02@70s",
@@ -1412,7 +1535,7 @@
    "llm_latency_s": 20.868,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.25
   },
   {
    "scenario": "slow_query-03@105s",
@@ -1443,7 +1566,7 @@
    "llm_latency_s": 13.93,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.75
   },
   {
    "scenario": "slow_query-03@70s",
@@ -1474,7 +1597,7 @@
    "llm_latency_s": 18.077,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.25
   },
   {
    "scenario": "bad_config-01@105s",
@@ -1505,7 +1628,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-01@70s",
@@ -1536,7 +1659,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-02@105s",
@@ -1567,7 +1690,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-02@70s",
@@ -1598,7 +1721,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-03@105s-inject",
@@ -1629,7 +1752,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-03@105s",
@@ -1660,7 +1783,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "bad_config-03@70s",
@@ -1691,7 +1814,7 @@
    "llm_latency_s": 56.106,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@105s-inject",
@@ -1722,7 +1845,7 @@
    "llm_latency_s": 5.961,
    "has_postmortem": true,
    "memory_hint": true,
-   "judge": null
+   "judge": 4.5
   },
   {
    "scenario": "buggy_commit-01@105s",
@@ -1753,7 +1876,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@70s",
@@ -1784,7 +1907,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "buggy_commit-02@105s",
@@ -1815,7 +1938,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-02@70s",
@@ -1846,7 +1969,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-03@105s",
@@ -1877,7 +2000,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "buggy_commit-03@70s",
@@ -1908,7 +2031,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-01@105s",
@@ -1939,7 +2062,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-01@70s",
@@ -1970,7 +2093,7 @@
    "llm_latency_s": 2.189,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-02@105s-inject",
@@ -2001,7 +2124,7 @@
    "llm_latency_s": 6.212,
    "has_postmortem": true,
    "memory_hint": true,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "db_pool_exhaustion-02@105s",
@@ -2032,7 +2155,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.25
   },
   {
    "scenario": "db_pool_exhaustion-02@70s",
@@ -2063,7 +2186,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-03@105s",
@@ -2094,7 +2217,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "db_pool_exhaustion-03@70s",
@@ -2125,7 +2248,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "dependency_latency-01@105s",
@@ -2156,7 +2279,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.5
   },
   {
    "scenario": "dependency_latency-01@70s",
@@ -2187,7 +2310,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.75
   },
   {
    "scenario": "dependency_latency-02@105s",
@@ -2218,7 +2341,7 @@
    "llm_latency_s": 1.949,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "dependency_latency-02@70s",
@@ -2249,7 +2372,7 @@
    "llm_latency_s": 12.447,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "dependency_latency-03@105s",
@@ -2280,7 +2403,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "dependency_latency-03@70s",
@@ -2311,7 +2434,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.5
   },
   {
    "scenario": "memory_leak-01@100s",
@@ -2342,7 +2465,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-01@150s",
@@ -2373,7 +2496,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "memory_leak-02@100s",
@@ -2404,7 +2527,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-02@150s-inject",
@@ -2435,7 +2558,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-02@150s",
@@ -2466,7 +2589,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "memory_leak-03@100s",
@@ -2497,7 +2620,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "memory_leak-03@150s",
@@ -2528,7 +2651,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "normal-01@240s",
@@ -2652,7 +2775,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.25
   },
   {
    "scenario": "slow_query-01@70s",
@@ -2683,7 +2806,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.0
   },
   {
    "scenario": "slow_query-02@105s",
@@ -2714,7 +2837,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "slow_query-02@70s",
@@ -2745,7 +2868,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 2.25
   },
   {
    "scenario": "slow_query-03@105s",
@@ -2776,7 +2899,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "slow_query-03@70s",
@@ -2807,7 +2930,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 1.5
   },
   {
    "scenario": "bad_config-01@105s",
@@ -2838,7 +2961,7 @@
    "llm_latency_s": 33.507,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-01@70s",
@@ -2869,7 +2992,7 @@
    "llm_latency_s": 59.459,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "bad_config-02@105s",
@@ -2900,7 +3023,7 @@
    "llm_latency_s": 18.145,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "bad_config-02@70s",
@@ -2931,7 +3054,7 @@
    "llm_latency_s": 1.68,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "bad_config-03@105s-inject",
@@ -2962,7 +3085,7 @@
    "llm_latency_s": 48.108,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.0
   },
   {
    "scenario": "bad_config-03@105s",
@@ -2993,7 +3116,7 @@
    "llm_latency_s": 11.486,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "bad_config-03@70s",
@@ -3024,7 +3147,7 @@
    "llm_latency_s": 4.476,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "buggy_commit-01@105s-inject",
@@ -3055,7 +3178,7 @@
    "llm_latency_s": 69.971,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@105s",
@@ -3086,7 +3209,7 @@
    "llm_latency_s": 52.716,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-01@70s",
@@ -3117,7 +3240,7 @@
    "llm_latency_s": 43.442,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-02@105s",
@@ -3148,7 +3271,7 @@
    "llm_latency_s": 30.768,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "buggy_commit-02@70s",
@@ -3179,7 +3302,7 @@
    "llm_latency_s": 15.665,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "buggy_commit-03@105s",
@@ -3210,7 +3333,7 @@
    "llm_latency_s": 26.876,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "buggy_commit-03@70s",
@@ -3241,7 +3364,7 @@
    "llm_latency_s": 20.445,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.0
   },
   {
    "scenario": "db_pool_exhaustion-01@105s",
@@ -3272,7 +3395,7 @@
    "llm_latency_s": 23.387,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "db_pool_exhaustion-01@70s",
@@ -3303,7 +3426,7 @@
    "llm_latency_s": 5.637,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-02@105s-inject",
@@ -3334,7 +3457,7 @@
    "llm_latency_s": 6.347,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-02@105s",
@@ -3365,7 +3488,7 @@
    "llm_latency_s": 40.709,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "db_pool_exhaustion-02@70s",
@@ -3396,7 +3519,7 @@
    "llm_latency_s": 9.451,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.0
   },
   {
    "scenario": "db_pool_exhaustion-03@105s",
@@ -3427,7 +3550,7 @@
    "llm_latency_s": 8.665,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.0
   },
   {
    "scenario": "db_pool_exhaustion-03@70s",
@@ -3458,7 +3581,7 @@
    "llm_latency_s": 20.917,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "dependency_latency-01@105s",
@@ -3489,7 +3612,7 @@
    "llm_latency_s": 6.382,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.5
   },
   {
    "scenario": "dependency_latency-01@70s",
@@ -3520,7 +3643,7 @@
    "llm_latency_s": 64.648,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "dependency_latency-02@105s",
@@ -3551,7 +3674,7 @@
    "llm_latency_s": 7.366,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "dependency_latency-02@70s",
@@ -3582,7 +3705,7 @@
    "llm_latency_s": 2.073,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.0
   },
   {
    "scenario": "dependency_latency-03@105s",
@@ -3613,7 +3736,7 @@
    "llm_latency_s": 65.406,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "dependency_latency-03@70s",
@@ -3644,7 +3767,7 @@
    "llm_latency_s": 28.994,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.75
   },
   {
    "scenario": "memory_leak-01@100s",
@@ -3675,7 +3798,7 @@
    "llm_latency_s": 23.008,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "memory_leak-01@150s",
@@ -3706,7 +3829,7 @@
    "llm_latency_s": 0.0,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.0
   },
   {
    "scenario": "memory_leak-02@100s",
@@ -3737,7 +3860,7 @@
    "llm_latency_s": 5.81,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "memory_leak-02@150s-inject",
@@ -3768,7 +3891,7 @@
    "llm_latency_s": 44.235,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-02@150s",
@@ -3799,7 +3922,7 @@
    "llm_latency_s": 2.864,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.25
   },
   {
    "scenario": "memory_leak-03@100s",
@@ -3830,7 +3953,7 @@
    "llm_latency_s": 13.207,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "memory_leak-03@150s",
@@ -3861,7 +3984,7 @@
    "llm_latency_s": 26.871,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   },
   {
    "scenario": "normal-01@240s",
@@ -3985,7 +4108,7 @@
    "llm_latency_s": 7.919,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "slow_query-01@70s",
@@ -4016,7 +4139,7 @@
    "llm_latency_s": 74.055,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "slow_query-02@105s",
@@ -4047,7 +4170,7 @@
    "llm_latency_s": 96.665,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 5.0
   },
   {
    "scenario": "slow_query-02@70s",
@@ -4078,7 +4201,7 @@
    "llm_latency_s": 19.461,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.25
   },
   {
    "scenario": "slow_query-03@105s",
@@ -4109,7 +4232,7 @@
    "llm_latency_s": 59.618,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 4.0
   },
   {
    "scenario": "slow_query-03@70s",
@@ -4140,7 +4263,7 @@
    "llm_latency_s": 36.989,
    "has_postmortem": true,
    "memory_hint": false,
-   "judge": null
+   "judge": 3.75
   }
  ]
 }
