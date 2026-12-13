@@ -7,7 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 # The API never trains or serves models (ml/serve is a separate service), so no torch/sklearn/mlflow:
 # only what `agents` imports from ml/. Versions match uv.lock.
-RUN uv sync --frozen --no-default-groups --no-install-project --extra services --group agents \
+RUN uv sync --frozen --no-cache --no-default-groups --no-install-project --extra services --group agents \
  && uv pip install --no-cache numpy==2.5.5 pandas==3.1.2 networkx==3.7 drain3==0.9.11
 COPY gateway ./gateway
 COPY agents ./agents

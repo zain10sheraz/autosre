@@ -88,7 +88,7 @@ Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy
 
 - The benchmark replays recorded incidents (nothing is restarted), the ML models saw part of the data, and only 3 services / 6 fault types exist.
 - Sign-in is one admin account plus read-only guests, not a user database; the API runs as one process (about 300 requests/s on a laptop, see `docs/learning/day15.md`).
-- k3d / Kubernetes deployment was written (Helm chart, linted in CI) but never run on a cluster.
+- Kubernetes: the Helm chart (ShopLite only) was run on a real k3d cluster and served real orders (see `deploy/k3d/README.md`); the AutoSRE API/console and the observability stack are not in the chart, and the GHCR image pull path was not tested.
 - The manual-baseline (MTTR) number is still missing (see Results).
 
 Built by Zain Sheraz. MIT licensed.

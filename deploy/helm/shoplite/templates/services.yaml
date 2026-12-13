@@ -37,14 +37,20 @@ spec:
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
+          # Postgres may still be pulling or starting: give the service up to 5 minutes to come up
+          # before liveness applies, instead of restarting it in a loop.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 5
             failureThreshold: 12
           livenessProbe:
             httpGet: {path: /health, port: http}
-            initialDelaySeconds: 15
             periodSeconds: 10
+            failureThreshold: 3
           resources:
 {{ toYaml $.Values.resources | indent 12 }}
 ---
