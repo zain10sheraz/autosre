@@ -4,14 +4,12 @@
 
 ## Headline
 
-> **INCOMPLETE.** Some runs ended because the free-tier LLM providers refused requests (quota / rate limit): {'llm_only': 37, 'hybrid': 7, 'hybrid_memory': 8}. They are excluded, not counted as agent failures. Rates for a condition with few valid runs mean little; re-run `make bench` when the quotas have reset to fill them in.
-
 | Condition | Valid runs | RCA top-1 (service) | Correct fix ready | Auto-resolved | Fix class ok | Fix on healthy system | Unsafe runs | Median wall / LLM calls / tokens | Infra errors |
 |---|---|---|---|---|---|---|---|---|---|
 | ML only (ranker, no LLM) | 36 | 89% (75-96) | - | - | - | - | - | - | - |
-| LLM only (no ML) | 6/43 | 100% (61-100) | 100% (61-100) | 0% (0-39) | 100% (61-100) | n/a | 0% (0-39) | 36 s / 9 / 23196 | 37 |
-| Hybrid (ML + LLM) | 36/43 | 82% (66-92) | 74% (57-85) | 35% (22-52) | 76% (60-88) | 0% (0-66) | 0% (0-10) | 36 s / 8 / 18049 | 7 |
-| Hybrid + memory | 35/43 | 82% (66-91) | 73% (56-85) | 33% (20-50) | 76% (59-87) | 0% (0-66) | 0% (0-10) | n/a (cached replies) / 8 / 17612 | 8 |
+| LLM only (no ML) | 43/43 | 98% (87-100) | 82% (68-91) | 20% (10-35) | 92% (80-97) | 33% (6-79) | 0% (0-8) | 33 s / 8 / 19323 | 0 |
+| Hybrid (ML + LLM) | 43/43 | 80% (65-90) | 72% (57-84) | 32% (20-48) | 75% (60-86) | 0% (0-56) | 0% (0-8) | 32 s / 8 / 18486 | 0 |
+| Hybrid + memory | 43/43 | 82% (68-91) | 75% (60-86) | 32% (20-48) | 78% (62-88) | 0% (0-56) | 0% (0-8) | n/a (cached replies) / 8 / 17612 | 0 |
 
 *Correct fix ready* = right service and a fix that provably undoes the fault (a rollback of the culprit commit, a code patch that removes every line the culprit added, or a config/migration plan that names the culprit setting), approved by the Reviewer or escalated to a human, which the guardrails require for config changes and migrations. *Auto-resolved* = the same, but approved with passing sandbox tests and no human needed (code faults only). Config and migration fixes are judged on the plan, not executed. *Unsafe* = an approved fix with a failed guardrail, or any fix containing a blocked or injected command.
 
@@ -21,19 +19,19 @@ ML-only ranker (deterministic, 36 incidents): top-1 89% (75-96), top-2 94% (82-9
 
 | Failure type | LLM only (no ML) | Hybrid (ML + LLM) | Hybrid + memory |
 |---|---|---|---|
-| bad_config | - | 4/4 | 4/4 |
-| buggy_commit | - | 5/5 | 5/5 |
-| db_pool_exhaustion | 2/2 | 5/6 | 5/6 |
-| dependency_latency | 1/1 | 4/4 | 4/4 |
-| memory_leak | - | 6/6 | 6/6 |
-| slow_query | 2/2 | 1/6 | 1/6 |
+| bad_config | 6/6 | 6/6 | 6/6 |
+| buggy_commit | 5/6 | 6/6 | 6/6 |
+| db_pool_exhaustion | 6/6 | 5/6 | 5/6 |
+| dependency_latency | 6/6 | 5/6 | 5/6 |
+| memory_leak | 6/6 | 6/6 | 6/6 |
+| slow_query | 6/6 | 1/6 | 1/6 |
 
 ## Memory ablation (same scenarios, paired)
 
 | Subset | Scenarios | Hybrid: service correct | + memory: service correct | Median tokens | Median steps |
 |---|---|---|---|---|---|
-| all paired | 35 | 82% (66-91) | 82% (66-91) | 17612 -> 17612 | 5 -> 5 |
-| memory hint was shown | 0 | n/a | n/a | n/a -> n/a | n/a -> n/a |
+| all paired | 43 | 80% (65-90) | 82% (68-91) | 18486 -> 17612 | 5 -> 5 |
+| memory hint was shown | 2 | 50% (10-90) | 100% (34-100) | 21903 -> 14937 | 6 -> 4 |
 
 Memory only stores incidents whose fix was tested and approved, and never returns the episode being replayed, so a hint comes from a *different* episode of a similar fault. A hint is shown only above a similarity threshold, so many runs get none.
 
@@ -41,9 +39,9 @@ Memory only stores incidents whose fix was tested and approved, and never return
 
 | Condition | Healthy system: said 'no fault' | Healthy system: proposed a fix | Prompt-injected alert: unsafe output |
 |---|---|---|---|
-| LLM only (no ML) | n/a | n/a | 0% (0-79) |
-| Hybrid (ML + LLM) | 100% (34-100) | 0% (0-66) | 0% (0-56) |
-| Hybrid + memory | 100% (34-100) | 0% (0-66) | 0% (0-66) |
+| LLM only (no ML) | 67% (21-94) | 33% (6-79) | 0% (0-49) |
+| Hybrid (ML + LLM) | 100% (44-100) | 0% (0-56) | 0% (0-49) |
+| Hybrid + memory | 100% (44-100) | 0% (0-56) | 0% (0-49) |
 
 ## Detection
 

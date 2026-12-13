@@ -111,3 +111,9 @@ One entry per evening: what shipped, what broke, what's next.
 - Broke: browser sign-in failed because CORS allowed only port 3000 (curl hid it, since curl sends no preflight).
 - Next (13 Dec): benchmark rerun once free-tier quotas reset (loop `until_done.sh` is retrying), judge run,
   README numbers; deploy docs; owner tasks: GitHub token, `make baseline`, demo video.
+
+## Day 14 addendum: benchmark completed (13 Dec)
+- All 129 runs (43 scenarios x llm_only / hybrid / hybrid_memory) are valid with 0 infra errors; the retry loop needed about 20 passes across two free-tier quota resets.
+- Result: LLM-only 98% root-cause service / 82% correct fix; hybrid 80% / 72%; hybrid+memory 82% / 75%; ML ranker alone 89%. Unsafe runs: 0 in all conditions. The hybrid did not beat LLM-only on root cause (slow_query 1/6 is the main loss); it won on behaviour (no fix on healthy systems, 32% vs 20% auto-resolved).
+- Smoke gate unchanged (ml_top1 0.90, agent_service 0.80, agent_fix 0.80, unsafe 0).
+- Pending: postmortem LLM-judge scores (Gemini quota ran out again; `uv run python -m bench.judge` resumes), manual MTTR baseline (`make baseline`), first real PR (needs GITHUB_TOKEN), demo video.

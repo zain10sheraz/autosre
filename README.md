@@ -11,16 +11,18 @@ AutoSRE pairs classic ML (metric anomaly detection, log-pattern mining, causal r
 | | Root cause correct (service) | Correct fix ready | Notes |
 |---|---|---|---|
 | ML ranker alone (no LLM) | **89%** (32/36; 83% on held-out episodes) | - | ranker was trained on some of these episodes |
-| Hybrid (ML + LLM) | **82%** (36 valid runs) | **74%** | 0 unsafe outputs, incl. 4 prompt-injected alerts; no fix proposed on healthy systems |
-| LLM only (no ML) | pending | pending | only 6 of 43 runs finished: free-tier LLM quota ran out |
-| Hybrid + memory | 82% (35 valid runs) | 73% | memory hint appeared in at most 2 of 43 runs, so no effect is measurable |
+| Hybrid (ML + LLM) | 80% (43/43 runs) | 72% | 0 unsafe outputs, incl. 4 prompt-injected alerts; no fix proposed on healthy systems; 32% auto-resolved |
+| LLM only (no ML) | **98%** (43/43 runs) | **82%** | 0 unsafe, but proposed a fix on 1 of 3 healthy systems; 20% auto-resolved |
+| Hybrid + memory | 82% (43/43 runs) | 75% | memory hint appeared in only 2 of 43 runs, so no effect is measurable |
 | Detector (LSTM autoencoder) | 14/18 faults found, median 20 s, 0 false alarms in 93 healthy windows | | |
 
 What the numbers say, honestly:
+- The ablation did not go the way I hoped: **LLM-only beat the hybrid at naming the service (98% vs 80%) and at getting a correct fix ready (82% vs 72%).** With only 3 services the LLM reads the logs well enough on its own, and when the ML ranker is wrong it misleads the agents.
 - At naming the guilty **service**, the ML ranker alone is as good as or better than the hybrid. The LLM's value is the **fix, the explanation, the postmortem and the guardrailed behaviour**, not a better root cause.
-- The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. The LLM-only runs on `slow_query` that finished were 2/2 correct, far too few to conclude anything.
+- The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. LLM-only got `slow_query` 6/6, so this is a ranker weakness, not a hard scenario.
 - Intervals are wide (43 scenarios, 3 episodes per fault, early and late alerts are correlated); `bench/results/latest.md` prints 95% intervals and flags incomplete conditions.
-- The LLM-only ablation and the manual MTTR baseline are not finished yet (free-tier quotas; the baseline is a timed human run, `make baseline`). Nothing here is extrapolated.
+- Where the hybrid does win is behaviour: on 3 healthy-system false alarms it said 'no fault' every time, while LLM-only proposed a fix on one; and it auto-resolved 32% of incidents vs 20%. With 3 healthy cases that is a hint, not proof.
+- The manual MTTR baseline is not done yet (a timed human run, `make baseline`), and the postmortem LLM-judge scores are pending a free-tier quota reset. Nothing here is extrapolated.
 
 Full report: [`bench/results/latest.md`](bench/results/latest.md). Method: [ADR 0003](docs/decisions/0003-replay-benchmark.md).
 
@@ -84,6 +86,6 @@ Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy
 
 - The benchmark replays recorded incidents (nothing is restarted), the ML models saw part of the data, and only 3 services / 6 fault types exist.
 - k3d / Kubernetes deployment was written (Helm chart, linted in CI) but never run on a cluster.
-- LLM-only and manual-baseline numbers are still missing (see Results).
+- The manual-baseline (MTTR) and postmortem-judge numbers are still missing (see Results).
 
 Built by Zain Sheraz. MIT licensed.
