@@ -53,7 +53,7 @@ flowchart LR
 | `chaos/` | 6 failure injectors (memory leak, bad config, DB pool, slow query, buggy commit, dependency latency) with ground-truth JSON |
 | `ml/` | Isolation Forest + LSTM autoencoder, Drain3 log patterns, dependency graph and ranker, MLflow tracking, DVC dataset |
 | `agents/` | Triage, Investigator (read-only Pydantic tools), Fixer (rollback / config / code patch, tested in a no-network container), Reviewer, postmortem, incident memory |
-| `api/`, `console/` | FastAPI control plane (email + password sign-in with signed expiring sessions, audit trail) and a Next.js console: landing page, login, and a protected dashboard with a live agent trace over SSE |
+| `api/`, `console/` | FastAPI control plane (email + password sign-in with signed expiring sessions, audit trail) and a Next.js console: landing page, About page, login (admin or read-only guest), and a protected dashboard with incidents, a live agent trace over SSE, Overview charts and the benchmark. Built for many visitors: rate limits, an investigation queue, capped async streams, a DB pool (see [ADR 0004](docs/decisions/0004-multi-user-hardening.md)) |
 | `bench/` | AutoSRE-Bench: scenarios, replay, runner, scorer, ML-only baseline, postmortem judge, CI smoke gate |
 | `deploy/`, `observability/` | Helm chart, Grafana dashboards as code, Prometheus rules |
 
@@ -75,6 +75,7 @@ make agent TYPE=buggy_commit    # inject, investigate, fix in the sandbox, score
 make demo                       # API + console on http://localhost:3001
 make up-web && make seed-demo     # the same console as containers (API + console + Postgres)
 make test && make check         # tests, lint, types
+make loadtest USERS=100 STREAMS=40   # simulated visitors against the API (needs AUTOSRE_GUESTS=1)
 make bench                      # reruns the benchmark (needs LLM quota); make bench-report to re-score
 ```
 
@@ -85,6 +86,7 @@ Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy
 ## Known limits
 
 - The benchmark replays recorded incidents (nothing is restarted), the ML models saw part of the data, and only 3 services / 6 fault types exist.
+- Sign-in is one admin account plus read-only guests, not a user database; the API runs as one process (about 300 requests/s on a laptop, see `docs/learning/day15.md`).
 - k3d / Kubernetes deployment was written (Helm chart, linted in CI) but never run on a cluster.
 - The manual-baseline (MTTR) and postmortem-judge numbers are still missing (see Results).
 

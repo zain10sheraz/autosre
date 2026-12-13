@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Icon, Logo } from "@/components/ui";
-import { getSession, login } from "@/lib/api";
+import { authOptions, getSession, login, loginAsGuest } from "@/lib/api";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -10,9 +10,24 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [guests, setGuests] = useState(false);
+
   useEffect(() => {
     if (getSession()) window.location.replace("/dashboard");
+    authOptions().then((o) => setGuests(o.guests)).catch(() => undefined);
   }, []);
+
+  async function asGuest() {
+    setBusy(true);
+    setError("");
+    try {
+      await loginAsGuest();
+      window.location.href = "/dashboard";
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Could not reach the API");
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -68,6 +83,11 @@ export default function LoginPage() {
             {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-600/20">{error}</p>}
             <button className="btn btn-primary w-full py-2.5" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
           </form>
+          {guests && (
+            <button onClick={asGuest} disabled={busy} className="btn btn-outline mt-4 w-full py-2.5">
+              Explore as a guest (read-only)
+            </button>
+          )}
           <p className="mt-6 text-center text-sm text-slate-500"><Link href="/" className="font-medium text-brand-600 hover:underline">← Back to home</Link></p>
         </div>
       </section>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Any, Protocol
+from typing import Protocol
 
 from api.models import IncidentRow
 
@@ -40,29 +40,37 @@ class InMemoryIncidentStore:
 class PgIncidentStore:
     """One row per incident; the whole record is a jsonb document (it is read and written whole)."""
 
-    def __init__(self, dsn: str, table: str = "incidents") -> None:
+    def __init__(self, dsn: str, table: str = "incidents", *, pool_size: int = 10) -> None:
         import re
+
+        from psycopg_pool import ConnectionPool
 
         if not re.match(r"^[a-z_][a-z0-9_]*$", table):
             raise ValueError(f"bad table name {table!r}")
         self.dsn, self.table = dsn, table
-        with self._connect() as conn:
+        # A pool, not a connection per call: many users share a few database connections, and
+        # a burst waits (up to 10 s) for a free one instead of opening hundreds.
+        self._pool = ConnectionPool(
+            dsn,
+            min_size=1,
+            max_size=pool_size,
+            kwargs={"autocommit": True, "connect_timeout": 5},
+            timeout=10,
+            open=False,
+        )
+        self._pool.open(wait=True, timeout=5)
+        with self._pool.connection() as conn:
             conn.execute(
                 f"""CREATE TABLE IF NOT EXISTS {table} (
                     id text PRIMARY KEY, created_at double precision NOT NULL,
                     updated_at double precision NOT NULL, doc jsonb NOT NULL)"""
             )
 
-    def _connect(self) -> Any:
-        import psycopg
-
-        return psycopg.connect(self.dsn, connect_timeout=5, autocommit=True)
-
     def save(self, row: IncidentRow) -> None:
         from psycopg.types.json import Jsonb
 
         doc = Jsonb(row.model_dump(mode="json"))
-        with self._connect() as conn:
+        with self._pool.connection() as conn:
             conn.execute(
                 f"""INSERT INTO {self.table} (id, created_at, updated_at, doc)
                     VALUES (%s, %s, %s, %s)
@@ -72,14 +80,14 @@ class PgIncidentStore:
             )
 
     def get(self, incident_id: str) -> IncidentRow | None:
-        with self._connect() as conn:
+        with self._pool.connection() as conn:
             r = conn.execute(
                 f"SELECT doc FROM {self.table} WHERE id = %s", (incident_id,)
             ).fetchone()
         return IncidentRow.model_validate(r[0]) if r else None
 
     def list(self, limit: int = 100) -> list[IncidentRow]:
-        with self._connect() as conn:
+        with self._pool.connection() as conn:
             rows = conn.execute(
                 f"SELECT doc FROM {self.table} ORDER BY created_at DESC LIMIT %s", (limit,)
             ).fetchall()

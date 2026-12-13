@@ -175,7 +175,11 @@ def test_start_runs_the_investigation_and_stores_the_result() -> None:
     assert env.started[0].title == "HighErrorRate"
     row = env.client.get(f"/incidents/{incident_id}").json()
     assert row["run_status"] == "done" and row["state"]["status"] == "diagnosed"
-    assert [a["action"] for a in row["audit"]] == ["investigation started", "investigation done"]
+    assert [a["action"] for a in row["audit"]] == [
+        "investigation queued",
+        "investigation started",
+        "investigation done",
+    ]
 
 
 def test_start_without_a_title_builds_the_alert_from_prometheus() -> None:
@@ -199,6 +203,8 @@ def test_a_crashed_investigation_is_recorded_as_failed() -> None:
 
 
 def test_only_one_investigation_runs_at_a_time() -> None:
+    """With no waiting room (max_queue=0) a second start is refused; the queue itself is tested
+    in test_api_scale.py."""
     env = Env()
     nested: list[int] = []
     holder: dict[str, TestClient] = {}
@@ -210,7 +216,7 @@ def test_only_one_investigation_runs_at_a_time() -> None:
         )
         return env.state
 
-    app = create_app(env.store, investigate, env.executor, SERVICES, token=TOKEN)
+    app = create_app(env.store, investigate, env.executor, SERVICES, token=TOKEN, max_queue=0)
     holder["c"] = TestClient(app)
     assert holder["c"].post("/incidents", json={"title": "first"}, headers=AUTH).status_code == 202
     assert nested == [429]

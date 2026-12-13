@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Card, statusTone } from "@/components/ui";
-import { API, Incident, TraceEvent, api, getSession, getToken } from "@/lib/api";
+import { API, Incident, TraceEvent, api, getSession, getToken, isGuest } from "@/lib/api";
 
 export default function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -11,6 +11,8 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
   const [error, setError] = useState("");
   const [comment, setComment] = useState("");
   const [acting, setActing] = useState(false);
+  const finished = useRef(false); // stops the fallback polling once the run is over
+  const [fallback, setFallback] = useState(false); // true once the live stream is unavailable
 
   const load = useCallback(() => {
     api<Incident>(`/incidents/${id}`).then((r) => { setInc(r); setError(""); }).catch((e) => setError(String(e.message ?? e)));
@@ -19,13 +21,25 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
   useEffect(() => {
     load();
     // Live agent trace over SSE. EventSource cannot set headers, so the session goes in the query string.
+    // If the stream is refused (too many viewers) or drops, fall back to polling so the page never freezes.
+    let poll: ReturnType<typeof setInterval> | undefined;
     const es = new EventSource(`${API}/incidents/${id}/events?token=${encodeURIComponent(getToken())}`);
     es.addEventListener("trace", (e) => setTrace((t) => [...t, JSON.parse((e as MessageEvent).data)]));
     es.addEventListener("status", load);
     es.addEventListener("done", () => { es.close(); load(); });
-    es.onerror = () => es.close();
-    return () => es.close();
+    es.onerror = () => {
+      es.close();
+      setFallback(true);
+      poll = poll ?? setInterval(() => { if (!finished.current) load(); }, 3000);
+    };
+    return () => { es.close(); if (poll) clearInterval(poll); };
   }, [id, load]);
+
+  // Without the stream, the saved incident carries the trace so far (never mixed with stream events).
+  useEffect(() => {
+    const saved = inc?.state?.trace;
+    if (fallback && saved && saved.length > trace.length) setTrace(saved);
+  }, [fallback, inc, trace.length]);
 
   async function decide(kind: "approve" | "reject") {
     setActing(true);
@@ -42,7 +56,9 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
   const s = inc?.state;
   const awaiting = !!inc && inc.run_status === "done" && !inc.approval?.ok && inc.approval?.decision !== "rejected" &&
     !!s?.fix && (s.status === "needs_approval" || s.status === "fix_ready");
+  finished.current = !!inc && (inc.run_status === "done" || inc.run_status === "failed");
   const state = inc ? (inc.run_status === "done" ? s?.status : inc.run_status) : null;
+  const guest = isGuest();
 
   return (
     <>
@@ -86,7 +102,8 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
             </Card>
           )}
 
-          {awaiting && (
+          {awaiting && guest && <p className="text-sm text-slate-500">This fix is waiting for an administrator to approve it. Guests can read but not decide.</p>}
+          {awaiting && !guest && (
             <Card title="Human approval">
               <div className="flex flex-wrap gap-2">
                 <input className="input flex-1" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Comment (optional)" />

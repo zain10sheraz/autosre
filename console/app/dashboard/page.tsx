@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Card, Stat, statusTone } from "@/components/ui";
-import { Summary, ago, api } from "@/lib/api";
+import { Summary, ago, api, isGuest } from "@/lib/api";
 
 export default function Incidents() {
   const [rows, setRows] = useState<Summary[] | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [guest, setGuest] = useState(false);
+  useEffect(() => setGuest(isGuest()), []);
 
   const load = useCallback(() => {
     api<Summary[]>("/incidents").then((r) => { setRows(r); setError(""); }).catch((e) => setError(String(e.message ?? e)));
@@ -51,6 +53,7 @@ export default function Incidents() {
   const all = rows ?? [];
   const waiting = all.filter((r) => r.awaiting_approval).length;
   const running = all.filter((r) => r.run_status === "running").length;
+  const queued = all.filter((r) => r.run_status === "queued").length;
   const fixed = all.filter((r) => r.status === "pr_opened" || r.status === "fix_ready").length;
 
   return (
@@ -62,19 +65,26 @@ export default function Incidents() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total incidents" value={String(all.length)} />
-        <Stat label="Running now" value={String(running)} />
+        <Stat label="Running now" value={String(running)} hint={queued ? `${queued} waiting in the queue` : "queue empty"} />
         <Stat label="Awaiting approval" value={String(waiting)} hint={waiting ? "needs a human" : "all clear"} />
         <Stat label="Fix ready / PR opened" value={String(fixed)} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {guest ? (
+          <Card title="Read-only guest session">
+            <p className="text-sm text-slate-600">You can open any incident, its live trace and postmortem. Starting investigations and approving fixes needs the administrator account.</p>
+          </Card>
+        ) : (
         <Card title="Start an investigation">
           <div className="flex gap-2">
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Alert title (empty = build it from Prometheus)" />
             <button onClick={start} disabled={busy} className="btn btn-primary shrink-0">{busy ? "Starting…" : "Investigate"}</button>
           </div>
+          <p className="mt-2 text-xs text-slate-500">Investigations run one at a time; extra requests wait in a short queue.</p>
         </Card>
-        {demoTypes.length > 0 && (
+        )}
+        {!guest && demoTypes.length > 0 && (
           <Card title="Demo: break ShopLite on purpose">
             <div className="flex flex-wrap items-center gap-2">
               <select value={demoType} onChange={(e) => setDemoType(e.target.value)} className="input w-auto">

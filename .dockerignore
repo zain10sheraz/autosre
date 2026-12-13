@@ -6,5 +6,7 @@ mlruns
 mlflow.db
 data
 .env
-bench/results
+bench/results/*
+!bench/results/latest.md
+!bench/results/latest.json
 chaos/workdir

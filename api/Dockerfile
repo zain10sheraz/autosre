@@ -15,9 +15,11 @@ COPY api ./api
 COPY ml ./ml
 COPY chaos ./chaos
 COPY configs ./configs
+# only the published benchmark report (the console's Benchmark and Overview pages read it)
+COPY bench/results ./bench/results
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app
 RUN useradd -u 10001 -m autosre
 USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"
-CMD ["uvicorn", "api.main:make_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "api.main:make_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--limit-concurrency", "500", "--timeout-keep-alive", "30"]

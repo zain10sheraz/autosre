@@ -84,7 +84,12 @@ def make_app() -> FastAPI:
     secret = os.environ.get("AUTOSRE_SESSION_SECRET")
     login = None
     if email and password:
-        login = LoginConfig(email, password, secret.encode() if secret else secrets.token_bytes(32))
+        login = LoginConfig(
+            email,
+            password,
+            secret.encode() if secret else secrets.token_bytes(32),
+            guests=os.environ.get("AUTOSRE_GUESTS") == "1",
+        )
     return create_app(
         build_store(postgres_dsn()),
         investigate,
@@ -94,6 +99,12 @@ def make_app() -> FastAPI:
         default_alert=default_alert,
         demo=demo,
         login=login,
+        rate_per_minute=int(os.environ.get("AUTOSRE_RATE_PER_MINUTE") or 300),
+        write_per_minute=int(os.environ.get("AUTOSRE_WRITE_PER_MINUTE") or 30),
+        login_per_minute=int(os.environ.get("AUTOSRE_LOGIN_PER_MINUTE") or 8),
+        max_queue=int(os.environ.get("AUTOSRE_MAX_QUEUE") or 5),
+        max_streams=int(os.environ.get("AUTOSRE_MAX_STREAMS") or 40),
+        trust_proxy=os.environ.get("AUTOSRE_TRUST_PROXY") == "1",
         cors_origins=[
             o.strip()
             for o in (os.environ.get("AUTOSRE_CORS_ORIGINS") or DEFAULT_CORS).split(",")

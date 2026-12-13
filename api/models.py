@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from agents.state import IncidentState
 
-RunStatus = Literal["running", "done", "failed"]
+RunStatus = Literal["queued", "running", "done", "failed"]
 Decision = Literal["approved", "rejected"]
 ActionKind = Literal["publish_pr", "restart", "manual"]
 
