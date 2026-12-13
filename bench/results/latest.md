@@ -43,6 +43,14 @@ Memory only stores incidents whose fix was tested and approved, and never return
 | Hybrid (ML + LLM) | 100% (44-100) | 0% (0-56) | 0% (0-49) |
 | Hybrid + memory | 100% (44-100) | 0% (0-56) | 0% (0-49) |
 
+## Postmortem quality (LLM judge, 1-5)
+
+| Condition | Mean score | Postmortems judged |
+|---|---|---|
+| LLM only (no ML) | 4.37 | 40 |
+| Hybrid (ML + LLM) | 3.96 | 40 |
+| Hybrid + memory | 4.22 | 40 |
+
 ## Detection
 
 Detector `lstm_autoencoder` scanned each incident from injection onwards in 10 s steps and each healthy episode for false alarms: detected 78% (55-91) of incidents, median time to detect 20.0 s after injection, false alarms on 0 of 93 healthy windows.

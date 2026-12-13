@@ -129,3 +129,4 @@ One entry per evening: what shipped, what broke, what's next.
 - Console: Overview (charts), About (project + author), guest sign-in, queue indicator, polling fallback.
 - `make loadtest`: no crashes or failed health checks up to 400 concurrent visitors; ~300 req/s and p95 < 350 ms at 100. Found and fixed: benchmark report missing from the API image.
 - Not done: real browser testing on many devices (the pages were built and fetched, not clicked through on a phone).
+- Postmortem judge finished (120 of 120): LLM-only 4.37, hybrid 3.96, hybrid+memory 4.22 out of 5. Judge calls were spread over several free models, so this is a soft signal.
