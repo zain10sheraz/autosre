@@ -130,3 +130,8 @@ One entry per evening: what shipped, what broke, what's next.
 - `make loadtest`: no crashes or failed health checks up to 400 concurrent visitors; ~300 req/s and p95 < 350 ms at 100. Found and fixed: benchmark report missing from the API image.
 - Not done: real browser testing on many devices (the pages were built and fetched, not clicked through on a phone).
 - Postmortem judge finished (120 of 120): LLM-only 4.37, hybrid 3.96, hybrid+memory 4.22 out of 5. Judge calls were spread over several free models, so this is a soft signal.
+
+## Helm/k3d run (13 Dec)
+- Installed k3d v5.9.0, created a cluster, imported the ShopLite images, `helm install`: all 5 pods Ready; 6 orders confirmed end to end; ~80 MB per pod.
+- Found by running it: services restarted 5 times each waiting for Postgres. Fixed with a startup probe (chart 0.1.1): orders/payments 0 restarts, inventory 1 on a clean install.
+- Limits: ShopLite only (not the AutoSRE API/console), no observability in-cluster, GHCR pull path untested. Kubernetes + Docker on 8 GB crashed WSL twice; the cluster was deleted afterwards.
