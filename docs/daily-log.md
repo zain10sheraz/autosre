@@ -123,3 +123,9 @@ One entry per evening: what shipped, what broke, what's next.
 - `make agent TYPE=buggy_commit` against the live stack: diagnosed inventory + commit 71b7460 correctly, rolled it back in a clone, 22 sandbox tests passed, all guardrails passed, reviewer approved, and **PR https://github.com/zain10sheraz/shoplite/pull/1 was opened** (1 file, +1/-4; left open for a human to review, as designed). Time to diagnosis 120 s including a 2-minute fault hold.
 - Honest notes: the scorer marked `fix_class_correct: false` only because the chaos config labels this fault `code_patch` while the agent chose a rollback (a valid fix; the benchmark scores by outcome). Two Investigator calls failed on free-tier quota and the run recovered on retry; the postmortem says so.
 - Mistake: while checking tokens I printed two of them into my own session output (a PowerShell alias clash). They were never in git or on GitHub; both were replaced with a new token and must be revoked at github.com/settings/personal-access-tokens.
+
+## Day 15 (13 Dec): hardening, guests, Overview and About pages
+- API: rate limits, investigation queue, async stream cap, DB pool, caching, `/stats`, guest role, load shedding (ADR 0004); 15 new tests (280 total), `make check` green.
+- Console: Overview (charts), About (project + author), guest sign-in, queue indicator, polling fallback.
+- `make loadtest`: no crashes or failed health checks up to 400 concurrent visitors; ~300 req/s and p95 < 350 ms at 100. Found and fixed: benchmark report missing from the API image.
+- Not done: real browser testing on many devices (the pages were built and fetched, not clicked through on a phone).

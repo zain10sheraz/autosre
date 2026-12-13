@@ -1,8 +1,10 @@
+export type RunStatus = "queued" | "running" | "done" | "failed";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type Summary = {
   id: string;
-  run_status: "running" | "done" | "failed";
+  run_status: RunStatus;
   status: string | null;
   title: string | null;
   service: string | null;
@@ -28,7 +30,7 @@ export type TraceEvent = {
 
 export type Incident = {
   id: string;
-  run_status: "running" | "done" | "failed";
+  run_status: RunStatus;
   error: string | null;
   approval: null | {
     decision: string; reviewer: string; comment: string; action: string | null; outcome: string; ok: boolean;
@@ -66,16 +68,34 @@ export type Benchmark = {
 };
 
 const KEY = "autosre_session";
-export type Session = { token: string; email: string };
+export type Role = "admin" | "guest";
+export type Session = { token: string; email: string; role: Role };
+
+export type Stats = {
+  total: number;
+  by_status: Record<string, number>;
+  by_service: Record<string, number>;
+  by_severity: Record<string, number>;
+  by_fix_kind: Record<string, number>;
+  approvals: Record<string, number>;
+  prs_opened: number;
+  median_run_seconds: number | null;
+  tokens: number;
+  cost_usd: number;
+  per_day: { date: string; count: number }[];
+  load: { active: number; streams: number; stream_capacity: number };
+};
 
 export function getSession(): Session | null {
   if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null;
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null;
+    return s ? { ...s, role: s.role ?? "admin" } : null;
   } catch {
     return null;
   }
 }
+export const isGuest = () => getSession()?.role === "guest";
 export const getToken = () => getSession()?.token ?? "";
 export const setSession = (s: Session) => localStorage.setItem(KEY, JSON.stringify(s));
 export const signOut = () => {
@@ -93,7 +113,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init?.headers as object) } });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init?.headers as object) } });
+  } catch {
+    throw new ApiError(0, "Cannot reach the AutoSRE API. Check your connection and try again.");
+  }
   if (!res.ok) {
     const detail = await res.json().catch(() => ({ detail: res.statusText }));
     // An expired or invalid session sends the user back to the sign-in page.
@@ -104,14 +129,23 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function login(email: string, password: string): Promise<Session> {
-  const r = await api<{ token: string; email: string }>("/auth/login", {
+  const r = await api<{ token: string; email: string; role?: Role }>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  const session = { token: r.token, email: r.email };
+  const session: Session = { token: r.token, email: r.email, role: r.role ?? "admin" };
   setSession(session);
   return session;
 }
+
+export async function loginAsGuest(): Promise<Session> {
+  const r = await api<{ token: string; email: string; role: Role }>("/auth/guest", { method: "POST" });
+  const session: Session = { token: r.token, email: r.email, role: "guest" };
+  setSession(session);
+  return session;
+}
+
+export const authOptions = () => api<{ login: boolean; guests: boolean }>("/auth/options");
 
 export const ago = (ts: number) => {
   const s = Math.max(0, Date.now() / 1000 - ts);

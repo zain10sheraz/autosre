@@ -37,6 +37,7 @@ export default function Landing() {
             <a href="#features" className="hover:text-slate-900">Features</a>
             <a href="#how" className="hover:text-slate-900">How it works</a>
             <a href="#results" className="hover:text-slate-900">Results</a>
+            <Link href="/about" className="hover:text-slate-900">About</Link>
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <a href="https://github.com/zain10sheraz/autosre" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:block">GitHub</a>
@@ -147,7 +148,7 @@ export default function Landing() {
       <footer className="border-t border-slate-200 py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-sm text-slate-500">
           <Logo />
-          <p>MIT licensed · <a className="hover:text-slate-900" href="https://github.com/zain10sheraz/autosre">github.com/zain10sheraz/autosre</a></p>
+          <p><Link className="hover:text-slate-900" href="/about">About the project and its author</Link> · MIT licensed · <a className="hover:text-slate-900" href="https://github.com/zain10sheraz/autosre">github.com/zain10sheraz/autosre</a></p>
         </div>
       </footer>
     </div>

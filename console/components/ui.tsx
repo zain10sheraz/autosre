@@ -79,6 +79,7 @@ export function Icon({ name, className = "h-5 w-5" }: { name: string; className?
     mail: <path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6" />,
     lock: <path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z" />,
     check: <path d="M20 6L9 17l-5-5" />,
+    info: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01" />,
   };
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

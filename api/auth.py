@@ -21,6 +21,16 @@ class LoginConfig:
     password: str
     secret: bytes = field(default_factory=lambda: secrets.token_bytes(32), repr=False)
     ttl_seconds: int = 12 * 3600
+    guests: bool = False  # let visitors browse read-only without the admin password
+    guest_email: str = "guest@autosre.dev"
+    guest_ttl_seconds: int = 2 * 3600
+
+    def role(self, email: str) -> str:
+        """`guest` can read everything and change nothing; every other signed-in user is admin."""
+        return "guest" if self.guests and email == self.guest_email else "admin"
+
+    def issue_guest(self, now: float | None = None) -> str:
+        return self.issue(self.guest_email, now, ttl=self.guest_ttl_seconds)
 
     def check(self, email: str, password: str) -> bool:
         """Constant-time on both fields, so neither leaks through timing."""
@@ -28,8 +38,8 @@ class LoginConfig:
         ok_pass = hmac.compare_digest(password.encode(), self.password.encode())
         return ok_email and ok_pass
 
-    def issue(self, email: str, now: float | None = None) -> str:
-        expiry = int((now if now is not None else time.time()) + self.ttl_seconds)
+    def issue(self, email: str, now: float | None = None, ttl: int | None = None) -> str:
+        expiry = int((now if now is not None else time.time()) + (ttl or self.ttl_seconds))
         body = base64.urlsafe_b64encode(f"{email}|{expiry}".encode()).decode().rstrip("=")
         return f"{body}.{self._sign(body)}"
 

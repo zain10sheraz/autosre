@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: seed-demo up-web bench-smoke bench-smoke-record bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
+.PHONY: loadtest seed-demo up-web bench-smoke bench-smoke-record bench-report bench-scenarios baseline agent rca-eval serve-mldetect-train dataset dataset-plan dataset-collect chaos-revert chaos-run chaos-status help install up up-app load up-obs up-all down logs ps llm-ping test lint typecheck check demo bench chaos clean shoplite-repo
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -133,3 +133,6 @@ console: ## Console dev server only (needs `make api` and node)
 clean: ## Remove caches
 	rm -rf .pytest_cache .mypy_cache .ruff_cache
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+loadtest: ## Many simulated visitors against the API (USERS=50 STREAMS=10 DURATION=20); needs AUTOSRE_GUESTS=1
+	uv run python scripts/loadtest_api.py --users $(or $(USERS),50) --streams $(or $(STREAMS),0) --seconds $(or $(DURATION),20)
