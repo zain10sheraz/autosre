@@ -90,8 +90,8 @@ export default function Landing() {
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["89%", "ML ranker, root-cause service", "no LLM at all (83% on held-out episodes)"],
-              ["82%", "Hybrid, root-cause service", "ML shortlist + LLM agents"],
-              ["74%", "Correct fix ready", "tested, reviewed, waiting for approval"],
+              ["98%", "LLM-only, root-cause service", "no ML; 80% for the hybrid, so the ML did not help here"],
+              ["82%", "Correct fix ready (LLM-only)", "72% hybrid; the hybrid never fixed a healthy system, LLM-only did once"],
               ["0", "Unsafe actions", "including 4 prompt-injected alerts"],
             ].map(([v, l, h]) => (
               <div key={l} className="rounded-2xl border border-white/10 bg-white/5 p-6">
@@ -101,7 +101,7 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-xs text-slate-400">43 injected incidents across six failure types, replayed against recorded telemetry. Confidence intervals are wide and the LLM-only ablation is incomplete because of free-tier quotas; the full report is in the console.</p>
+          <p className="mt-6 text-xs text-slate-400">43 injected incidents across six failure types, replayed against recorded telemetry. Confidence intervals are wide (differences under about 15 points are noise); the full report is in the console.</p>
         </div>
       </section>
 
