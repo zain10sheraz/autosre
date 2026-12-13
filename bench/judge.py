@@ -61,7 +61,7 @@ def judge_one(gateway: object, s: Scenario, postmortem: str) -> float | None:
 
 
 def main() -> None:
-    from gateway import LLMGateway
+    from gateway import AllModelsFailedError, LLMGateway
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     load_dotenv(ROOT / ".env")
@@ -73,7 +73,11 @@ def main() -> None:
         pm = (run.get("state") or {}).get("postmortem")
         if key in done or not pm or s.kind == "false_alarm" or run.get("error"):
             continue
-        score = judge_one(gateway, s, pm)
+        try:
+            score = judge_one(gateway, s, pm)
+        except AllModelsFailedError:
+            log.warning("all judge models rate-limited; stopping with %d scores saved", len(done))
+            break
         if score is not None:
             done[key] = score
             JUDGE_FILE.write_text(json.dumps(done, indent=1))

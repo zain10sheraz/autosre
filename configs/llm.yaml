@@ -56,3 +56,5 @@ tasks:
     models:
       - gemini/gemini-flash-latest
       - groq/openai/gpt-oss-120b
+      - gemini/gemini-flash-lite-latest
+      - groq/openai/gpt-oss-20b
