@@ -18,7 +18,7 @@ Its edge over commercial AI SRE products (Datadog Bits AI SRE, Resolve AI, Trave
 - **Production practice:** guardrails, sandboxed fixes, human approval for risky actions, LLM tracing, cost tracking, and a CI gate that blocks merges which lower benchmark accuracy.
 
 Target resume line (fill in measured numbers on Day 11):
-> Built AutoSRE, an open-source multi-agent AIOps platform (LangGraph, PyTorch, Kubernetes) that autonomously resolved X% of N injected production incidents, found the root cause with Y% top-1 accuracy, and cut MTTR from ~A to ~B minutes. Hybrid causal-ML + LLM design beat an LLM-only baseline by W points; CI blocks merges that regress the benchmark.
+> Built AutoSRE, an open-source multi-agent AIOps platform (LangGraph, PyTorch, Kubernetes) that autonomously resolved X% of N injected production incidents, found the root cause with Y% top-1 accuracy, and detected 14 of 18 injected faults in a median 20 s with no false alarms (no human MTTR baseline was measured, so no MTTR claim is made). Hybrid causal-ML + LLM design beat an LLM-only baseline by W points; CI blocks merges that regress the benchmark.
 
 ---
 
@@ -93,7 +93,7 @@ Six failure types (configs/chaos.yaml): memory leak (inventory), bad config depl
 
 **Done — Day 14 (Sat 12 Dec 2026), project shipped with open items:** README (results with honest caveats, Mermaid architecture, quick start), `docs/demo-script.md`, `docs/linkedin-post.md`, architecture doc updated.
 
-**Current day:** none: build complete and merged. Verified by running: `make check` 265 passed, `make bench-smoke`, the containerised stack (`make up-web && make seed-demo`), the full benchmark (129 valid runs), and **the first real PR on `shoplite` (PR #1, 13 Dec 2026)**. Open items only Zain can do: (1) `make baseline`: 5 timed manual investigations for the MTTR line (no MTTR number exists, so the resume line must not claim one); (2) record the demo video / `docs/demo.gif` from `docs/demo-script.md` and post `docs/linkedin-post.md`. Not done: Helm/k3d was never run on a real cluster (chart linted in CI only).
+**Current day:** none: build complete and merged. Verified by running: `make check` 265 passed, `make bench-smoke`, the containerised stack (`make up-web && make seed-demo`), the full benchmark (129 valid runs), and **the first real PR on `shoplite` (PR #1, 13 Dec 2026)**. Open items only Zain can do: (1) the manual MTTR baseline (`make baseline`) was deliberately skipped (Zain had exams; a human must do it, nobody else's time may be recorded as theirs), so the resume line makes no MTTR claim, and `make baseline` stays available to run later; (2) record the demo video / `docs/demo.gif` from `docs/demo-script.md` and post `docs/linkedin-post.md`. Not done: Helm/k3d was never run on a real cluster (chart linted in CI only).
 
 **Blockers:** none. (Stack for a live agent run: `docker compose --profile core --profile obs --profile app --profile load up -d postgres redis prometheus loki alloy inventory payments orders loadgen`, no Grafana, then `make agent TYPE=<failure>`.) Langfuse keys are optional.
 

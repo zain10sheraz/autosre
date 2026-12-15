@@ -39,7 +39,15 @@ def main() -> None:
     random.Random(args.seed).shuffle(types)
     doc = yaml.safe_load(OUT.read_text()) if OUT.exists() else {}
     runs = (doc or {}).get("runs") or []
+    print(
+        "\nTimed manual baseline: you play the on-call engineer.\n"
+        "  Each round: a hidden fault is injected, you get an alert and a stopwatch, and you find\n"
+        "  the guilty service with Grafana (http://localhost:3000, admin/admin), Loki and\n"
+        "  `git log` in chaos/workdir/shoplite. Do NOT use AI or look up answers.\n"
+        "  Press Ctrl+C only between rounds. Starting the load generator (about 30 s)...\n"
+    )
     started_load = engine.runtime.start_load(10)
+    print("Ready.")
     try:
         for ftype in types[: args.n]:
             input(f"\n[{len(runs) + 1}] Ready? Press Enter to inject a fault (it stays hidden)... ")
@@ -51,10 +59,17 @@ def main() -> None:
                 t0 = time.monotonic()
                 input("Press Enter the moment you know the root cause... ")
                 minutes = (time.monotonic() - t0) / 60
-                service = input("Which service must change? ").strip().lower()
+                prompt = "Which service must change (orders / payments / inventory)? "
+                service = input(prompt).strip().lower()
                 why = input("In one sentence, why? ").strip()
             finally:
                 engine.revert(truth.run_id)
+            if minutes < 1.0:
+                msg = f"That took only {minutes:.1f} min, not a real investigation. Keep it? [y/N] "
+                keep = input(msg)
+                if keep.strip().lower() != "y":
+                    print("discarded (not saved)")
+                    continue
             ok = service == truth.service
             runs.append(
                 {
