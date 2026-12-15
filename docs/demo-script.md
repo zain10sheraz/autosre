@@ -14,4 +14,4 @@ Record with the screen recorder you like (Windows: Win+Alt+R). Run `make demo` f
 | 1:15-1:25 | Postmortem + Benchmark page | "A postmortem is written, and the benchmark shows where it fails too: 43 incidents, ablations, honest numbers." |
 | 1:25-1:30 | GitHub repo | "Open source, link below." |
 
-Tips: if the LLM quota is exhausted the run will stop early; do the take after the quotas reset (Gemini ~13:00 PKT). Record the manual baseline (`make baseline`) before the video so the MTTR line is true.
+Tips: if the LLM quota is exhausted the run will stop early; do the take after the quotas reset (Gemini ~13:00 PKT). Do not claim an MTTR improvement in the video: no human baseline was measured.

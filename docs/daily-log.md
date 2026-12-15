@@ -135,3 +135,7 @@ One entry per evening: what shipped, what broke, what's next.
 - Installed k3d v5.9.0, created a cluster, imported the ShopLite images, `helm install`: all 5 pods Ready; 6 orders confirmed end to end; ~80 MB per pod.
 - Found by running it: services restarted 5 times each waiting for Postgres. Fixed with a startup probe (chart 0.1.1): orders/payments 0 restarts, inventory 1 on a clean install.
 - Limits: ShopLite only (not the AutoSRE API/console), no observability in-cluster, GHCR pull path untested. Kubernetes + Docker on 8 GB crashed WSL twice; the cluster was deleted afterwards.
+
+## 2026-12-15 — manual baseline skipped
+- Decision: the timed human baseline (`make baseline`) was skipped because Zain was in exams. Five demo investigations were run by Claude on 14 Dec (db_pool_exhaustion, bad_config, buggy_commit, slow_query, dependency_latency; all five root-cause services and causes matched the ground truth). These are **not** recorded as a human baseline (`bench/baselines/manual.yaml` stays empty) and no MTTR claim is made.
+- Improved `bench/manual.py` prompts (startup banner, discard of sub-1-minute rounds) so the baseline can be run later.

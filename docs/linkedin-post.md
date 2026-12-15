@@ -1,4 +1,4 @@
-# LinkedIn post (draft; replace the bracketed numbers once the benchmark is finished)
+# LinkedIn post (draft; numbers are final and measured)
 
 I built an open-source AI SRE in 14 days on an 8 GB laptop with free-tier models.
 
@@ -13,7 +13,7 @@ incidents through the real agents with ablations:
 - LLM-only agents (no ML): 98% correct service, 82% correct fix
 - The surprise: my hybrid did NOT beat the LLM-only baseline at finding the root cause on 3 services. Where it won was safety: it never proposed a fix on a healthy system (LLM-only did, 1 of 3) and it auto-resolved more incidents (32% vs 20%).
 - Failures I published: slow-query incidents (1 of 6 for the hybrid), and my first LLM-only number was just API quota running out, so I fixed the scorer and reran it until it was real.
-- [manual on-call baseline: median N minutes vs the agent's M]
+- Not measured: a human on-call baseline. I built the stopwatch tool (`make baseline`) but did not run it, so I make no claim about beating a person.
 
 Built with LangGraph, PyTorch, FastAPI, Next.js, Postgres/pgvector, Prometheus/Loki, Docker, Helm.
 A CI gate blocks merges that lower the benchmark.

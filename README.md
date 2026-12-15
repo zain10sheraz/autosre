@@ -22,7 +22,7 @@ What the numbers say, honestly:
 - The hybrid is bad at `slow_query` (1/6): the ranker's blame graph points the agents at the wrong service. LLM-only got `slow_query` 6/6, so this is a ranker weakness, not a hard scenario.
 - Intervals are wide (43 scenarios, 3 episodes per fault, early and late alerts are correlated); `bench/results/latest.md` prints 95% intervals and flags incomplete conditions.
 - Where the hybrid does win is behaviour: on 3 healthy-system false alarms it said 'no fault' every time, while LLM-only proposed a fix on one; and it auto-resolved 32% of incidents vs 20%. With 3 healthy cases that is a hint, not proof.
-- The manual MTTR baseline is not done yet (a timed human run, `make baseline`). Nothing here is extrapolated.
+- No human on-call baseline (MTTR) was measured, so this project makes no claim about being faster than a person. The timing tool exists (`make baseline`, a stopwatch for a human investigator) but was not run. Nothing here is extrapolated.
 - Postmortem quality (LLM judge, 1-5, 40 postmortems each): LLM-only 4.37, hybrid 3.96, hybrid + memory 4.22. Caveat: an LLM judging LLM output is a soft signal, and because of free-tier quotas the judge calls were spread over several models, so treat differences under about 0.5 as noise.
 
 Full report: [`bench/results/latest.md`](bench/results/latest.md). Method: [ADR 0003](docs/decisions/0003-replay-benchmark.md).
@@ -89,6 +89,6 @@ Deploying it for real (HTTPS, passwords, CORS): see [docs/deploy.md](docs/deploy
 - The benchmark replays recorded incidents (nothing is restarted), the ML models saw part of the data, and only 3 services / 6 fault types exist.
 - Sign-in is one admin account plus read-only guests, not a user database; the API runs as one process (about 300 requests/s on a laptop, see `docs/learning/day15.md`).
 - Kubernetes: the Helm chart (ShopLite only) was run on a real k3d cluster and served real orders (see `deploy/k3d/README.md`); the AutoSRE API/console and the observability stack are not in the chart, and the GHCR image pull path was not tested.
-- The manual-baseline (MTTR) number is still missing (see Results).
+- No human MTTR baseline was measured (see Results); the tool to measure one is in `bench/manual.py`.
 
 Built by Zain Sheraz. MIT licensed.
